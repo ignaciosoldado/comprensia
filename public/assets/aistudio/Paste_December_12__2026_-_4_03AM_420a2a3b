@@ -1,0 +1,977 @@
+# COMPRENSIA — UNIVERSAL ACCESSIBILITY, DIGITAL INCLUSION AND ENTERPRISE INTELLIGENCE UPGRADE
+
+## 1. Fundamental product redefinition
+
+Transform the existing Comprensia application into a genuinely innovative, technically rigorous and commercially valuable platform for universal digital accessibility, human comprehension and digital inclusion.
+
+I do not want a superficial readability calculator wrapped in an attractive interface. I do not want a generic AI wrapper, fabricated metrics, decorative functionality, simulated analyses or marketing claims unsupported by actual capabilities.
+
+I want real software that companies, public administrations, institutions, web development agencies and accessibility professionals would have concrete reasons to pay for.
+
+The fundamental purpose of Comprensia is to identify and help eliminate barriers that prevent people from accessing, understanding and using digital information and services independently.
+
+Its guiding principle is:
+
+**Everyone has the right to understand.**
+
+Accessibility must be understood in its broadest sense: perceptual, physical, sensory, cognitive, linguistic, neurological, cultural, technological and functional.
+
+Go substantially beyond everything explicitly requested here. Identify important unmet needs, challenge existing product assumptions and implement superior solutions whenever they are technically feasible, evidence-based and commercially meaningful.
+
+Do not confuse innovation with adding more features. Innovation must produce demonstrable improvements over existing approaches.
+
+## 2. Execution mandate
+
+You must improve the actual existing application, not merely propose improvements.
+
+- Inspect the entire codebase and previous requirements.
+- Preserve existing functionality that genuinely works.
+- Replace superficial or unreliable implementations.
+- Implement real analysis engines.
+- Install necessary compatible open-source dependencies.
+- Use the available server-side runtime where required.
+- Connect the frontend to actual analysis processes.
+- Test the resulting software.
+- Correct detected defects.
+- Document unresolved limitations.
+
+Do not rebuild everything unnecessarily.
+
+Do not introduce mandatory paid third-party services without authorization.
+
+Do not claim that functionality exists unless it has actually been implemented.
+
+Every major feature must have an identifiable implementation, input, processing method, output and verification procedure.
+
+## 3. Real website analysis infrastructure
+
+The user must be able to enter a real URL and receive an analysis derived from the actual website.
+
+Implement a robust website retrieval and analysis architecture capable of examining, where technically possible:
+
+- Raw HTML.
+- Rendered DOM.
+- CSS and computed styles.
+- JavaScript-rendered content.
+- Semantic structure.
+- Accessibility tree.
+- Images and alternative text.
+- Links and navigation.
+- Forms and interactive components.
+- Audio and video elements.
+- Typography.
+- Foreground and background colors.
+- Responsive layouts.
+- Visual hierarchy.
+- Actual user journeys.
+- Relevant downloadable documents.
+
+Use a server-side retrieval mechanism rather than relying exclusively on browser-side requests that may be blocked by CORS.
+
+Evaluate the feasibility of using Playwright or an equivalent browser automation engine, axe-core, Lighthouse and other appropriate open-source accessibility libraries. Integrate compatible tools where justified rather than reinventing established functionality.
+
+Implement multiple analysis modes:
+
+1. Single-page audit.
+2. Limited multi-page website audit.
+3. Full-domain audit within configurable resource limits.
+4. Specific user journey audit.
+5. Text-only linguistic audit.
+6. Uploaded HTML or document audit.
+7. Comparison between two versions of a page.
+
+Respect authentication, access restrictions, applicable crawling policies and security boundaries.
+
+Prevent SSRF, unsafe redirects, malicious content execution, prompt injection, excessive crawling and resource abuse.
+
+If a website cannot be accessed or rendered, report the exact limitation. Never generate an imaginary analysis.
+
+Clearly distinguish between HTML-only inspection, rendered-browser inspection, screenshot analysis, AI-assisted semantic analysis and human evaluation.
+
+## 4. Universal accessibility engine
+
+Develop a multidimensional accessibility engine based on functional human needs rather than simplistic diagnostic stereotypes.
+
+### 4.1. Visual accessibility
+
+Identify barriers affecting people with blindness, low vision, color vision deficiencies and other visual accessibility needs.
+
+Analyze:
+
+- Text-to-background contrast.
+- Non-text contrast.
+- Actual computed foreground and background colors.
+- Dependence on color as the sole information channel.
+- Text size and scalability.
+- Text spacing.
+- Line length.
+- Reflow and zoom behavior.
+- Visual hierarchy.
+- Alternative text.
+- Decorative images.
+- Accessible names.
+- Semantic headings.
+- Screen-reader compatibility indicators.
+- Reading order.
+- Charts and visual data representations.
+- Focus visibility.
+- Text embedded in images.
+- Icons without accessible labels.
+
+Calculate contrast using recognized WCAG methods, including the applicable thresholds for normal text, large text and relevant interface components.
+
+Provide measured color values, contrast ratios, affected elements and proposed alternative colors.
+
+When possible, display original and corrected versions side by side.
+
+Color vision simulations may be provided as design-review aids, but must never be represented as exact simulations of another person's visual experience.
+
+### 4.2. Auditory accessibility
+
+Identify barriers affecting deaf and hard-of-hearing users.
+
+Evaluate:
+
+- Missing captions.
+- Missing transcripts.
+- Audio-only instructions.
+- Sound-dependent alerts.
+- Autoplaying audio.
+- Multimedia alternatives.
+- Availability of visual equivalents for important auditory information.
+- Availability of sign-language alternatives where relevant.
+
+Distinguish between the presence of captions and their actual accuracy, completeness and synchronization.
+
+Do not claim caption quality has been verified unless the necessary content has been examined.
+
+### 4.3. Physical and motor accessibility
+
+Evaluate barriers affecting people with reduced mobility, limited dexterity, tremors, paralysis, temporary injuries or alternative input requirements.
+
+Analyze:
+
+- Keyboard navigation.
+- Keyboard traps.
+- Focus order.
+- Interactive target sizes.
+- Spacing between controls.
+- Drag-and-drop dependencies.
+- Complex gestures.
+- Mouse-only functionality.
+- Time-limited interactions.
+- Inaccessible menus.
+- Alternative input compatibility indicators.
+- Voice-control compatibility indicators.
+- Form completion complexity.
+- Repetitive interaction requirements.
+
+Where browser automation is available, attempt to navigate pages without a mouse and identify reproducible interaction barriers.
+
+### 4.4. Neurological and sensory accessibility
+
+Evaluate:
+
+- Flashing content.
+- Excessive animation.
+- Autoplaying media.
+- Unexpected movement.
+- Reduced-motion support.
+- Sensory overload.
+- Excessive visual stimulation.
+- Intrusive notifications.
+- Unpredictable pop-ups.
+- Dense visual layouts.
+- Competing attention demands.
+- Unexpected changes of context.
+
+Apply recognized safety criteria where measurable.
+
+Clearly distinguish confirmed violations from potential sensory barriers requiring human review.
+
+### 4.5. Cognitive and intellectual accessibility
+
+Go substantially beyond traditional readability formulas.
+
+Analyze:
+
+- Cognitive load.
+- Information density.
+- Logical structure.
+- Predictability.
+- Navigation consistency.
+- Memory demands.
+- Instruction complexity.
+- Task fragmentation.
+- Number of decisions required.
+- Availability of examples.
+- Availability of contextual help.
+- Recognition versus recall requirements.
+- Error prevention.
+- Error recovery.
+- Ambiguous instructions.
+- Unnecessary distractions.
+- Information overload.
+- Abstract concepts without explanations.
+- Hidden assumptions.
+- Unexplained prerequisites.
+
+Support the needs of people with intellectual disabilities, acquired brain injuries, memory difficulties, learning disabilities, aphasia, age-related cognitive changes and other cognitive accessibility needs.
+
+Use W3C COGA recommendations in addition to normative accessibility requirements.
+
+## 5. Neurodiversity and autism-sensitive analysis
+
+Implement a dedicated pragmatic, semantic and interaction-design analysis module.
+
+This must not reduce autism to simplistic assumptions about intelligence, reading ability or literal interpretation.
+
+Identify potential barriers such as:
+
+- Ambiguous expressions.
+- Unclear referents.
+- Implicit instructions.
+- Unexplained social conventions.
+- Figurative language.
+- Metaphors.
+- Idioms.
+- Irony.
+- Sarcasm.
+- Double meanings.
+- Indirect requests.
+- Euphemisms.
+- Vague time expressions.
+- Unspecified expectations.
+- Unpredictable interface behavior.
+- Sensory overload.
+- Hidden navigation.
+- Unclear consequences of actions.
+
+For every potentially problematic passage, provide:
+
+1. The original expression.
+2. Its exact location.
+3. Its likely intended meaning, explicitly labeled as an interpretation.
+4. Alternative plausible interpretations.
+5. The potential comprehension barrier.
+6. A proposed clearer formulation.
+7. A warning when clarification from the content author is required.
+
+For example:
+
+Original: "We'll get back to you shortly."
+
+Problem: The expected response time is unspecified.
+
+Suggested improvement: "We will reply within two working days," but only if this timeframe has been confirmed by the organization. Otherwise, request that the organization specify its actual response time.
+
+Never invent missing information to make an ambiguous sentence appear clearer.
+
+Incorporate relevant principles from the AASPIRE Web Accessibility Guidelines for Autistic Web Users and other validated research.
+
+Extend this analysis to accessibility needs associated with dyslexia, ADHD, dyscalculia, dyspraxia and other forms of neurodivergence.
+
+Allow users to configure accessibility needs individually. Do not assign identical preferences to everyone sharing a diagnosis.
+
+## 6. Intercultural and multilingual accessibility
+
+Develop an advanced intercultural communication engine.
+
+Speaking the same language does not necessarily mean sharing the same cultural references, pragmatic assumptions, institutional knowledge or vocabulary.
+
+Identify:
+
+- Regional expressions.
+- Dialect-specific vocabulary.
+- Culture-specific references.
+- Local humor.
+- Unexplained institutional terminology.
+- Cultural assumptions.
+- Unexplained acronyms.
+- Local units and conventions.
+- Ambiguous date formats.
+- Currency and numerical conventions.
+- Region-specific legal and administrative terminology.
+- Unexplained historical references.
+- References requiring specialist knowledge.
+- Potentially exclusionary expressions.
+- Translation inconsistencies.
+- Misleading literal translations.
+- Terminology inconsistencies between language versions.
+
+Distinguish linguistic correctness from cultural comprehensibility.
+
+For Spanish-language content, account for differences between Spain and different Latin American linguistic communities without assuming that either constitutes a homogeneous audience.
+
+Apply equivalent principles to other supported languages.
+
+Allow companies to specify target markets, locales, audience characteristics and expected levels of background knowledge.
+
+Provide culturally neutral alternatives, regional adaptations and contextual explanations.
+
+Do not infer users' ethnicities, disabilities, nationality or other sensitive characteristics from browsing behavior.
+
+Preserve cultural identity and legitimate stylistic expression. Do not automatically eliminate cultural references when contextual explanation would be sufficient.
+
+## 7. Advanced linguistic intelligence
+
+Replace superficial word-count-based analysis with a multidimensional linguistic assessment.
+
+Analyze at least:
+
+- Lexical complexity.
+- Syntactic complexity.
+- Semantic ambiguity.
+- Referential ambiguity.
+- Pragmatic ambiguity.
+- Terminological consistency.
+- Cohesion.
+- Coherence.
+- Information redundancy.
+- Information density.
+- Discourse structure.
+- Logical progression.
+- Actionability.
+- Explicitness.
+- Specialist jargon.
+- Nominalizations.
+- Passive constructions where they obscure responsibility.
+- Double negatives.
+- Presuppositions.
+- Implicatures.
+- Incomplete instructions.
+- Contradictions.
+- Unexplained conditions and exceptions.
+- Accessibility of numerical and financial information.
+
+Implement language-appropriate readability formulas only where applicable and scientifically justified.
+
+For Spanish, evaluate established measures such as Fernández-Huerta and INFLESZ, respecting their documented purposes and limitations.
+
+Do not treat reading speed, sentence length, word count or readability scores as direct measurements of human comprehension.
+
+Provide distinct adaptation modes:
+
+- Plain language.
+- Easy-to-understand language.
+- Draft easy-read adaptation requiring appropriate validation.
+- Literal and unambiguous language.
+- Intercultural adaptation.
+- Professional language.
+- Administrative language.
+- Consumer-oriented language.
+- Educational language.
+- Specialist language with contextual definitions.
+
+All rewrites must preserve the original meaning, factual content, conditions, obligations, numerical values, exceptions and legal implications.
+
+Detect and flag semantic changes introduced during rewriting.
+
+Never silently alter contractual, medical, financial or legal information.
+
+## 8. Functional accessibility and user journey intelligence
+
+Accessibility must ultimately be measured in relation to what people need to accomplish.
+
+Develop an analysis system focused on real tasks.
+
+Examples include:
+
+- Finding contact information.
+- Understanding a product.
+- Comparing prices.
+- Making a purchase.
+- Applying for a job.
+- Registering an account.
+- Requesting an appointment.
+- Completing an administrative procedure.
+- Understanding a contract.
+- Exercising consumer rights.
+- Cancelling a subscription.
+- Requesting assistance.
+- Recovering a password.
+
+For each selected journey, identify:
+
+- Number of steps.
+- Required decisions.
+- Information prerequisites.
+- Navigation barriers.
+- Unclear instructions.
+- Inaccessible controls.
+- Error recovery limitations.
+- Unexpected changes.
+- Potential abandonment points.
+- Unnecessary cognitive demands.
+- Dependencies on inaccessible external services.
+
+Use actual browser interactions where supported.
+
+Do not submit real transactions, applications or irreversible actions during testing.
+
+Distinguish successful automated navigation from successful human task completion.
+
+## 9. Employment inclusion module
+
+Develop a specialized auditing mode for recruitment websites, employment portals and corporate careers pages.
+
+The objective is to identify digital barriers that could unnecessarily exclude qualified applicants with disabilities or different communication needs.
+
+Analyze:
+
+- Accessibility of job advertisements.
+- Clarity of essential responsibilities.
+- Ambiguous qualification requirements.
+- Unnecessarily exclusionary wording.
+- Unexplained corporate terminology.
+- Application form accessibility.
+- Time-limited application processes.
+- Mandatory video or audio requirements.
+- Inaccessible assessment mechanisms.
+- Availability and clarity of accommodation procedures.
+- Alternative application channels.
+- Accessibility of uploaded-document requirements.
+- Accessibility of onboarding information.
+
+Generate actionable recommendations for HR departments.
+
+Do not diagnose candidates, infer disability, rank applicants or make automated hiring decisions.
+
+Focus exclusively on improving accessibility and removing unnecessary barriers in recruitment processes.
+
+## 10. Standards, regulation and scientific evidence
+
+Build a versioned knowledge base covering relevant standards and guidelines, including:
+
+- WCAG 2.2.
+- W3C ACT Rules.
+- W3C WAI cognitive accessibility guidance.
+- WAI-ARIA and associated implementation guidance.
+- EN 301 549.
+- European Accessibility Act.
+- Directive (EU) 2019/882.
+- Directive (EU) 2016/2102.
+- Spanish Law 11/2023.
+- Spanish Royal Decree 1112/2018.
+- Applicable Spanish accessibility requirements.
+- ISO 24495-1 plain language principles.
+- Applicable easy-read standards and validated guidelines.
+- AASPIRE autism accessibility guidelines.
+- Relevant peer-reviewed accessibility research.
+
+Verify the current versions, legal applicability, jurisdiction, scope, exemptions and harmonization status of standards through authoritative sources.
+
+Do not assume that every standard applies to every company.
+
+Keep legally binding requirements, technical conformance criteria, supplemental guidance and experimental recommendations clearly separated.
+
+Every analysis rule must include its source, version and applicability.
+
+Never describe the application as an official certification authority.
+
+Never guarantee legal compliance based exclusively on automated testing.
+
+## 11. Hybrid analysis architecture
+
+Do not delegate every analytical task to a generative AI model.
+
+Implement a hybrid architecture consisting of:
+
+### Engine A: Deterministic analysis
+
+Use reproducible computational methods for objectively measurable properties.
+
+Examples include contrast ratios, missing form labels, heading structures, element dimensions, language attributes and mathematical readability formulas.
+
+### Engine B: Rendered-browser analysis
+
+Inspect the actual rendered page, computed styles, interactions and accessibility tree where the environment supports these capabilities.
+
+### Engine C: Semantic AI analysis
+
+Use AI for context-sensitive problems that cannot be reliably detected through deterministic rules alone.
+
+Examples include ambiguity, contextual relevance, cultural references, pragmatic meaning and clarity of instructions.
+
+Require structured outputs, exact source passages and evidence grounding.
+
+### Engine D: Human evaluation
+
+Identify requirements that need expert inspection or testing with actual users.
+
+Provide structured evaluation protocols for these requirements.
+
+Never pretend that AI personas or automated agents constitute real user testing.
+
+### Engine E: Verification and regression analysis
+
+Reanalyze corrected content, identify remaining barriers and detect new problems introduced by changes.
+
+Use deterministic methods whenever possible and AI only where it provides demonstrable additional value.
+
+## 12. Evidence-first diagnostic system
+
+Every detected issue must be represented by a structured record containing:
+
+- Unique identifier.
+- URL.
+- Page title.
+- Analysis timestamp.
+- Affected component.
+- DOM selector or text location.
+- Original content.
+- Screenshot or extracted evidence where available.
+- Accessibility dimension.
+- Potentially affected functional needs.
+- Relevant standard or recommendation.
+- Detection method.
+- Severity.
+- Confidence classification.
+- Explanation.
+- Recommended correction.
+- Verification status.
+- Estimated implementation effort.
+- Responsible professional role.
+
+Classify findings as:
+
+- Confirmed measurable issue.
+- AI-assisted suspected issue.
+- Expert review required.
+- User testing required.
+- Passed tested criterion.
+- Not tested.
+- Not applicable.
+- Blocked.
+
+Never represent missing data or untested requirements as successful results.
+
+Avoid duplicated findings arising from the same underlying problem.
+
+Group recurring problems across pages into shared root causes.
+
+## 13. Explainable accessibility assessment
+
+Do not reduce everything to an arbitrary accessibility percentage.
+
+Create a multidimensional dashboard displaying separate results for:
+
+- Visual accessibility.
+- Auditory accessibility.
+- Motor accessibility.
+- Neurological and sensory accessibility.
+- Cognitive accessibility.
+- Linguistic accessibility.
+- Intercultural accessibility.
+- Functional accessibility.
+- Technical robustness.
+- Applicable standards coverage.
+
+For each dimension, display:
+
+- Confirmed barriers.
+- Potential barriers.
+- Critical blockers.
+- Tested requirements.
+- Untested requirements.
+- Evidence quality.
+- Recommended next actions.
+
+A website with insufficient analysis coverage must never receive a misleadingly high accessibility rating.
+
+If a composite score is implemented, publish its complete calculation, weighting, methodology and limitations.
+
+Do not label any calculated score as the percentage of people who can understand or use the website.
+
+## 14. Interactive visual remediation
+
+Develop an interface that enables companies to understand and correct accessibility problems without requiring advanced technical expertise.
+
+Implement where feasible:
+
+- Interactive issue lists.
+- Search and filtering.
+- Page-by-page navigation.
+- Annotated screenshots.
+- Highlighted problematic text.
+- Highlighted affected interface elements.
+- Original-versus-corrected comparisons.
+- Accessible color palette recommendations.
+- Text rewriting suggestions.
+- HTML and CSS remediation snippets.
+- Alternative text suggestions.
+- Accessible form recommendations.
+- Improved navigation structures.
+- Alternative multimedia recommendations.
+
+Where safe and technically feasible, generate a sanitized local preview of proposed improvements.
+
+Do not modify external websites without explicit authorization.
+
+Do not use accessibility overlays as a substitute for correcting underlying source code and content.
+
+## 15. Enterprise remediation management
+
+Transform the platform from an accessibility scanner into an actionable management system.
+
+Companies should be able to answer:
+
+- What is wrong with our website?
+- Where exactly is the problem?
+- Which users may be excluded?
+- How serious is the problem?
+- What should we correct first?
+- Who should correct it?
+- How difficult will it be?
+- How do we know it has been resolved?
+
+Implement:
+
+- Website projects.
+- Audit history.
+- Issue tracking.
+- Remediation priorities.
+- Department assignment.
+- Status management.
+- Before-and-after comparisons.
+- Reaudit functionality.
+- Exportable remediation backlogs.
+- Progress indicators.
+- Recurring issue detection.
+- Regression monitoring where scheduling infrastructure exists.
+
+Distinguish responsibilities belonging to:
+
+- Developers.
+- Designers.
+- Copywriters.
+- Translators.
+- Legal departments.
+- Human resources.
+- Customer service.
+- Accessibility specialists.
+- Management.
+
+Support CSV, JSON, HTML and accessible PDF reporting where technically feasible.
+
+Reports must be useful to both executives and technical professionals.
+
+## 16. Business value and economic intelligence
+
+Every proposed feature should have a clear business use case.
+
+Develop functionality relevant to:
+
+- E-commerce.
+- Banking and financial services.
+- Insurance.
+- Public administration.
+- Education.
+- Healthcare information.
+- Tourism.
+- Hospitality.
+- Recruitment.
+- Professional services.
+- Cultural institutions.
+- Digital agencies.
+
+Connect accessibility improvements to potentially relevant business outcomes:
+
+- Reduced customer friction.
+- Improved task completion.
+- Reduced support requests.
+- Broader customer reach.
+- Better access to employment.
+- Reduced remediation costs.
+- Improved customer experience.
+- Reduced accessibility-related risk.
+- Stronger social responsibility reporting.
+
+Do not invent conversion improvements, revenue forecasts or return-on-investment figures.
+
+Allow organizations to enter their own observed data and calculate transparent scenarios.
+
+Distinguish measured improvements from estimates and hypotheses.
+
+Develop a prioritization system combining impact, severity, confidence, recurrence and implementation effort.
+
+Prioritize critical accessibility blockers regardless of whether their immediate financial value can be quantified.
+
+## 17. Genuine comprehension validation
+
+Develop an optional module that enables companies to evaluate comprehension with actual human participants.
+
+Generate draft comprehension tasks and questionnaires derived from the original content.
+
+Support:
+
+- Finding essential information.
+- Identifying correct instructions.
+- Understanding rights and obligations.
+- Recognizing applicable conditions.
+- Interpreting numerical information.
+- Explaining information in one's own words.
+- Completing representative tasks.
+
+Allow authorized organizations to record anonymized results from real participants.
+
+Potential indicators include:
+
+- Task completion rate.
+- Correct comprehension answers.
+- Time required to complete tasks.
+- Error frequency.
+- Assistance required.
+- Self-reported difficulty.
+- Differences between original and revised content.
+
+Do not fabricate participant responses.
+
+Do not infer medical conditions.
+
+Implement informed consent, data minimization and appropriate privacy safeguards.
+
+Treat participation by people with disabilities as essential to meaningful validation rather than as an optional marketing exercise.
+
+## 18. Research, benchmarking and innovation
+
+Perform a critical competitive assessment of established accessibility tools and related products, where reliable information is available.
+
+Consider products such as:
+
+- WAVE.
+- axe DevTools.
+- Lighthouse.
+- Siteimprove.
+- Accessibility Insights.
+- Silktide.
+- Pa11y.
+- ARC Toolkit.
+- Relevant linguistic and document accessibility platforms.
+
+Identify genuine market gaps, particularly at the intersection of technical accessibility, linguistic accessibility, cultural comprehension and functional user journeys.
+
+Do not claim that Comprensia is the first platform to implement any functionality unless that claim has been substantiated.
+
+Develop defensible differentiation through:
+
+- Unified technical and semantic accessibility analysis.
+- Cross-cultural comprehension assessment.
+- Evidence-grounded ambiguity detection.
+- Functional user journey diagnostics.
+- Integrated remediation.
+- Human comprehension validation.
+- Traceable improvement over time.
+
+Consider additional high-value innovations not explicitly requested, but only implement them if they support the core product and can be verified.
+
+## 19. Accessibility of Comprensia itself
+
+Comprensia must embody its own principles.
+
+Ensure its interface supports:
+
+- Complete keyboard navigation.
+- Accessible semantic structure.
+- Screen-reader compatibility.
+- Visible focus indicators.
+- Sufficient contrast.
+- Responsive layouts.
+- Reduced-motion preferences.
+- Adjustable text presentation.
+- Clear language.
+- Predictable interactions.
+- Accessible error messages.
+- Multilingual interfaces.
+- Customizable visual preferences.
+- Low-distraction interface options.
+
+Do not assume that all users benefit from the same fonts, color palettes or interface configurations.
+
+Run Comprensia against its own analysis engines.
+
+Treat internal accessibility failures as first-class software defects.
+
+## 20. Security, privacy and maintainability
+
+Implement robust safeguards for:
+
+- External URL retrieval.
+- Untrusted website content.
+- Prompt injection.
+- Cross-site scripting.
+- Server-side request forgery.
+- Credential protection.
+- API rate limits.
+- Resource consumption.
+- Personal data minimization.
+- Data retention.
+- Secure document processing.
+- Dependency security.
+
+Prefer modular, maintainable and replaceable components.
+
+Keep deterministic analysis independent of proprietary AI providers wherever possible.
+
+Use caching, bounded concurrency and configurable analysis budgets.
+
+Allow the user to understand the approximate resource consumption of large audits before execution.
+
+Do not perform paid deployment, introduce billing requirements or publish the application without authorization.
+
+## 21. Scientific validation and uncertainty
+
+Create a documented, versioned methodology.
+
+For every important analysis technique, distinguish between:
+
+- Established standard.
+- Validated scientific method.
+- Evidence-supported recommendation.
+- Experimental heuristic.
+- AI-generated interpretation.
+- Human assessment required.
+
+Maintain a benchmark suite containing controlled examples with independently defined expected results.
+
+Include examples of both accessible and inaccessible websites, ambiguous language, misleading translations, invalid contrast combinations and inaccessible user journeys.
+
+Evaluate false positives and false negatives.
+
+Where an analysis method cannot be validated, label its output as experimental or uncertain.
+
+Do not hide limitations behind impressive-looking dashboards.
+
+## 22. Implementation priorities
+
+Execute the improvements in the following order.
+
+**P0 — Functional foundations**
+
+- Actual URL retrieval.
+- Actual content extraction.
+- Real deterministic analysis.
+- Real contrast calculations.
+- Technical accessibility checks.
+- Semantic ambiguity detection.
+- Evidence-grounded findings.
+- Working remediation recommendations.
+- Reliable error handling.
+- Core security protections.
+
+**P1 — Product differentiation**
+
+- Cognitive accessibility.
+- Neurodiversity-sensitive analysis.
+- Intercultural accessibility.
+- Multilingual linguistic analysis.
+- Interactive issue visualization.
+- Before-and-after comparisons.
+- Report generation.
+- Reaudit functionality.
+
+**P2 — Enterprise capabilities**
+
+- Multi-page analysis.
+- Project management.
+- Historical audits.
+- User journey analysis.
+- Recruitment accessibility.
+- Human comprehension evaluation.
+- Advanced remediation tracking.
+
+**P3 — Advanced development**
+
+- Continuous monitoring.
+- External workflow integrations.
+- Advanced document analysis.
+- Expanded research-based assessment modules.
+- Additional enterprise integrations.
+
+Implement as much as the environment genuinely supports, but never sacrifice the reliability of P0 functionality to create superficial versions of advanced features.
+
+Unimplemented functionality must remain clearly documented, not disguised as working functionality.
+
+## 23. Mandatory acceptance tests
+
+Before declaring the upgrade successful, demonstrate that the application can:
+
+1. Retrieve and inspect a real external website.
+2. Display evidence derived from that website.
+3. Detect a known low-contrast color combination.
+4. Calculate its actual contrast ratio.
+5. Detect at least one reproducible technical accessibility barrier.
+6. Identify and explain an ambiguous expression.
+7. Identify a potentially culture-specific expression.
+8. Propose meaningful, source-grounded corrections.
+9. Distinguish confirmed problems from AI-assisted interpretations.
+10. Handle an inaccessible URL without generating fake results.
+11. Reanalyze a corrected controlled example and demonstrate the improvement.
+12. Generate a usable audit report.
+13. Pass the available application build and regression tests.
+
+If any mandatory test cannot be executed, disclose this explicitly.
+
+Never mark an unexecuted test as passed.
+
+## 24. Autonomous self-improvement
+
+After implementing each major module:
+
+1. Execute relevant tests.
+2. Review objective results.
+3. Identify defects.
+4. Determine root causes.
+5. Apply targeted corrections.
+6. Repeat failed tests.
+7. Run regression checks.
+8. Record verified improvements.
+
+Continue until the essential functionality is stable or a genuine technical limitation has been reached.
+
+Use bounded iteration. Do not waste resources on endless cosmetic revisions.
+
+Maintain compatibility with the previously established autonomous QA and self-debugging protocol.
+
+## 25. Final deliverables
+
+Deliver the improved working application and, where supported, create:
+
+- PRODUCT_SPECIFICATION.md
+- ARCHITECTURE.md
+- ACCESSIBILITY_METHODOLOGY.md
+- SCIENTIFIC_REFERENCES.md
+- STANDARDS_COVERAGE.md
+- SECURITY.md
+- QA_REPORT.md
+- BENCHMARK_RESULTS.md
+- KNOWN_LIMITATIONS.md
+- ENTERPRISE_ROADMAP.md
+- DEMO_SCRIPT.md
+
+The final report must be written in Spanish and clearly distinguish:
+
+- Implemented and verified functionality.
+- Implemented but unverified functionality.
+- Experimental functionality.
+- Pending functionality.
+- Technical blockers.
+- Scientific limitations.
+- Legal limitations.
+- Next development priorities.
+
+Prepare a reliable three-minute demonstration showing a real website, actual accessibility barriers, their associated evidence, proposed corrections and verifiable improvements.
+
+## 26. Final product philosophy
+
+Do not attempt to impress me with an attractive interface, exaggerated promises, meaningless percentages or an enormous number of features.
+
+Impress me with functionality that works.
+
+Build software that helps companies remove real barriers affecting real people.
+
+Build software that could withstand scrutiny from a senior engineer, an accessibility specialist, a computational linguist, a disability rights organization, a skeptical customer and an academic researcher.
+
+Challenge my assumptions. Identify important omissions. Implement better alternatives when justified.
+
+The objective is not to simulate innovation

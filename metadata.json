@@ -1,0 +1,6 @@
+{
+  "name": "Comprensia — El derecho a comprender",
+  "description": "Plataforma europea de diagnóstico de comprensibilidad digital, accesibilidad web y responsabilidad comunicativa. Presentación Demo Day EOI Málaga por Ignacio Soldado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

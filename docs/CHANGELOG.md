@@ -1,0 +1,8 @@
+# Changelog
+
+## 2026-12-11 — Rendered Engine, 27 Locales, Accessibility Drawer & Anti-Slop Pass
+- **Rendered Browser Engine (`src/server/browserEngine.ts`)**: Added headless Chromium CDP inspector with SSRF subresource interception (`Fetch.enable`), live `axe-core`, computed RGB CSS contrast sampling, 12-step `Tab` sweep, `<24px` target checks, 390px mobile overflow check, media/reduced-motion checks, overlay widget detection, and viewport screenshot capture.
+- **Persistent Storage (`src/server/storage.ts`)**: Replaced volatile session memory with atomic JSON persistence in `.comprensia-data/store.json` for audits (capped at 40), projects, finding triage (`PATCH`), human user tests, and pilot submissions.
+- **Workbench UI (`AuditPage`, `LanguagePage`, `ProjectsPage`)**: Added multi-mode audit workbench (`rendered`, `static`, `multi-page`, `uploaded-html`, `self-check`), 10-dimension table, measured CSS contrast copyable snippets, Spanish `Fernández-Huerta`/`INFLESZ` metrics, neurodiversity pragmatic & intercultural screening, HR job-posting barrier screening, all 12 editorial modes, and Before/After comparator.
+- **Accessibility & Multilingual UX**: Implemented bottom-left accessible `FloatingAccessMenu` (`Alt+A`, Web Speech TTS, starter presets, color-vision matrix filters, high contrast, Escape/focus return, explicit non-compliance disclaimer) and populated all 27 EU/co-official UI locales with QA status badges.
+- **QA Polish**: Fixed line-break preservation in Chromium `visibleText` extraction (preventing false run-on sentence metrics) and localized deterministic fallback warnings for Spanish output.

@@ -1,0 +1,193 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface: #F8F7F2;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #EEF1F4;
+  --text-primary: #0F2D4A;
+  --text-secondary: #3D4F60;
+  --text-muted: #526373;
+  --border: #D5DEE6;
+  --interactive: #167D73;
+  --interactive-hover: #11625A;
+  --focus: #0F2D4A;
+  --success: #166534;
+  --warning: #9A3412;
+  --danger: #991B1B;
+  --info: #1E40AF;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.dark {
+  --surface: #0B1929;
+  --surface-elevated: #102438;
+  --surface-subtle: #16304A;
+  --text-primary: #F4F6F8;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border: #25415C;
+  --interactive: #38B2A6;
+  --interactive-hover: #52C9BE;
+  --focus: #7DD3FC;
+  --success: #4ADE80;
+  --warning: #FBBF24;
+  --danger: #F87171;
+  --info: #93C5FD;
+}
+
+.high-contrast {
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #F1F5F9;
+  --text-primary: #000000;
+  --text-secondary: #111827;
+  --text-muted: #1F2937;
+  --border: #000000;
+  --interactive: #004E47;
+  --interactive-hover: #003530;
+  --focus: #000000;
+}
+
+.high-contrast.dark {
+  --surface: #000000;
+  --surface-elevated: #0A0A0A;
+  --surface-subtle: #171717;
+  --text-primary: #FFFFFF;
+  --text-secondary: #F3F4F6;
+  --text-muted: #E5E7EB;
+  --border: #FFFFFF;
+  --interactive: #5EEAD4;
+  --interactive-hover: #99F6E4;
+  --focus: #FACC15;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+body {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.enhanced-focus :focus-visible {
+  outline: 4px solid #D97706 !important;
+  outline-offset: 3px !important;
+}
+
+.highlight-links a:not(.no-link-highlight) {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+}
+
+.highlight-headings h1,
+.highlight-headings h2,
+.highlight-headings h3,
+.highlight-headings h4 {
+  background-color: rgba(22, 125, 115, 0.12);
+  padding-inline: 0.35rem;
+  border-radius: 0.25rem;
+}
+
+.large-targets button,
+.large-targets a,
+.large-targets input[type="submit"],
+.large-targets select {
+  min-height: 44px;
+}
+
+.low-distraction *,
+.low-distraction *::before,
+.low-distraction *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.low-distraction .decorative-optional {
+  display: none !important;
+}
+
+.cvd-protanopia main,
+.cvd-protanopia header,
+.cvd-protanopia footer {
+  filter: url(#comprensia-cvd-protanopia);
+}
+
+.cvd-deuteranopia main,
+.cvd-deuteranopia header,
+.cvd-deuteranopia footer {
+  filter: url(#comprensia-cvd-deuteranopia);
+}
+
+.cvd-tritanopia main,
+.cvd-tritanopia header,
+.cvd-tritanopia footer {
+  filter: url(#comprensia-cvd-tritanopia);
+}
+
+.cvd-achromatopsia main,
+.cvd-achromatopsia header,
+.cvd-achromatopsia footer {
+  filter: grayscale(100%);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: #0F2D4A;
+  color: #FFFFFF;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
