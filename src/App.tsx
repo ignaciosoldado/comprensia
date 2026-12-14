@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { AccessProvider } from './client/context/AccessContext';
+import { AuthProvider } from './client/context/AuthContext';
+import { ErrorBoundary } from './client/components/ErrorBoundary';
 import { I18nProvider } from './client/i18n/I18nContext';
 import { Layout, type AppRoute } from './client/components/Layout';
 import { HomePage } from './client/pages/HomePage';
 import { DemoPage } from './client/pages/DemoPage';
 import { AuditPage } from './client/pages/AuditPage';
+import { ReportPage } from './client/pages/ReportPage';
 import { LanguagePage } from './client/pages/LanguagePage';
 import { ProjectsPage } from './client/pages/ProjectsPage';
 import { AccessPage } from './client/pages/AccessPage';
@@ -24,6 +27,7 @@ import {
 const VALID_ROUTES = new Set<AppRoute>([
   '/',
   '/audit',
+  '/report',
   '/language',
   '/projects',
   '/access',
@@ -40,12 +44,24 @@ const VALID_ROUTES = new Set<AppRoute>([
   '/terms',
 ]);
 
-function parseLocation(): { route: AppRoute; auditUrl: string } {
-  if (typeof window === 'undefined') return { route: '/', auditUrl: '' };
+function parseLocation(): {
+  route: AppRoute;
+  auditUrl: string;
+  reportId: string;
+  reportMode: 'executive' | 'technical';
+} {
+  if (typeof window === 'undefined') {
+    return { route: '/', auditUrl: '', reportId: '', reportMode: 'executive' };
+  }
   const path = window.location.pathname as AppRoute;
   const params = new URLSearchParams(window.location.search);
   const route = VALID_ROUTES.has(path) ? path : '/';
-  return { route, auditUrl: params.get('url') || '' };
+  return {
+    route,
+    auditUrl: params.get('url') || '',
+    reportId: params.get('id') || '',
+    reportMode: params.get('mode') === 'technical' ? 'technical' : 'executive',
+  };
 }
 
 function AppContent() {
@@ -68,7 +84,10 @@ function AppContent() {
     <Layout route={loc.route} navigate={navigate}>
       {loc.route === '/' && <HomePage navigate={navigate} />}
       {loc.route === '/demo' && <DemoPage navigate={navigate} />}
-      {loc.route === '/audit' && <AuditPage initialUrl={loc.auditUrl} />}
+      {loc.route === '/audit' && <AuditPage initialUrl={loc.auditUrl} navigate={navigate} />}
+      {loc.route === '/report' && (
+        <ReportPage auditId={loc.reportId} initialMode={loc.reportMode} navigate={navigate} />
+      )}
       {loc.route === '/language' && <LanguagePage />}
       {loc.route === '/projects' && <ProjectsPage navigate={navigate} />}
       {loc.route === '/access' && <AccessPage />}
@@ -88,10 +107,14 @@ function AppContent() {
 
 export default function App() {
   return (
-    <I18nProvider>
-      <AccessProvider>
-        <AppContent />
-      </AccessProvider>
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider>
+        <AuthProvider>
+          <AccessProvider>
+            <AppContent />
+          </AccessProvider>
+        </AuthProvider>
+      </I18nProvider>
+    </ErrorBoundary>
   );
 }

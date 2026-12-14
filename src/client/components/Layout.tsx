@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LogIn, LogOut, Menu, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { SUPPORTED_LOCALES } from '../i18n/locales';
 import type { LocaleCode } from '../../shared/types';
@@ -8,6 +9,7 @@ import { FloatingAccessMenu } from './FloatingAccessMenu';
 export type AppRoute =
   | '/'
   | '/audit'
+  | '/report'
   | '/language'
   | '/projects'
   | '/access'
@@ -31,6 +33,7 @@ interface LayoutProps {
 
 export function Layout({ route, navigate, children }: LayoutProps) {
   const { t, locale, meta, setLocale } = useI18n();
+  const { user, authReady, authError, signingIn, signInWithGoogle, logout, clearAuthError } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPresentationMode = route === '/demo';
@@ -164,7 +167,7 @@ export function Layout({ route, navigate, children }: LayoutProps) {
       </header>
 
       {/* Quiet utility bar below header */}
-      <div className="border-b border-[var(--border)] bg-[var(--surface)]">
+      <div className="no-print border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
           <div className="flex flex-wrap items-center gap-3">
             <a
@@ -200,7 +203,41 @@ export function Layout({ route, navigate, children }: LayoutProps) {
             </a>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {authReady && (
+              user ? (
+                <div className="inline-flex items-center gap-2 pr-2 border-r border-[var(--border)]">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/projects')}
+                    className="font-semibold text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                    title={user.email || ''}
+                  >
+                    {user.displayName || user.email?.split('@')[0] || 'Mi cuenta'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => logout()}
+                    aria-label="Cerrar sesión"
+                    className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                  >
+                    <LogOut size={13} aria-hidden="true" />
+                    <span>Salir</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => signInWithGoogle()}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--interactive)] hover:underline whitespace-nowrap cursor-pointer pr-2 border-r border-[var(--border)]"
+                >
+                  <LogIn size={13} aria-hidden="true" />
+                  <span>{signingIn ? 'Conectando...' : 'Acceder con Google'}</span>
+                </button>
+              )
+            )}
+
             <label htmlFor="locale-select" className="whitespace-nowrap">
               {t.languageLabel}:
             </label>
@@ -231,6 +268,24 @@ export function Layout({ route, navigate, children }: LayoutProps) {
           </div>
         </div>
       </div>
+
+      {authError && (
+        <div
+          role="alert"
+          className="no-print border-b border-[var(--danger)] bg-[var(--surface-elevated)] text-xs text-[var(--danger)]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-4">
+            <span className="font-medium">{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              className="underline font-semibold shrink-0 cursor-pointer"
+            >
+              Cerrar aviso
+            </button>
+          </div>
+        </div>
+      )}
 
       <main id="main-content" className="flex-1">
         {children}

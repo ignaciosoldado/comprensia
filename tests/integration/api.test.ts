@@ -162,12 +162,35 @@ test('API integration: health, SSRF block, HTML upload, projects & PATCH persist
       assert.ok(analyseJson.interculturalFindings.length >= 1);
       assert.equal(analyseJson.employmentSummary.isRecruitmentPage, true);
 
-      // Export HTML & CSV
+      // Export HTML & CSV & A4 autoprint
       const htmlExport = await fetch(
-        `${baseUrl}/api/v1/audits/demo-fixture-before/export?format=html&mode=technical`
+        `${baseUrl}/api/v1/audits/demo-fixture-before/export?format=html&mode=technical&autoprint=1`
       );
       assert.equal(htmlExport.status, 200);
-      assert.match(await htmlExport.text(), /Comprensia/);
+      const htmlBody = await htmlExport.text();
+      assert.match(htmlBody, /Comprensia/);
+      assert.match(htmlBody, /@page\s*\{\s*size:\s*A4;/);
+      assert.match(htmlBody, /window\.print\(\)/);
+
+      // Multipart document upload (.txt) -> text extraction + deterministic analysis
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob(
+          ['El plazo de presentacion finaliza el 20 de enero de 2027. La participacion no tiene coste alguno para las entidades.'],
+          { type: 'text/plain' }
+        ),
+        'convocatoria.txt'
+      );
+      const docUploadRes = await fetch(`${baseUrl}/api/v1/language/upload`, {
+        method: 'POST',
+        body: form,
+      });
+      assert.equal(docUploadRes.status, 200);
+      const docUploadJson = await docUploadRes.json();
+      assert.equal(docUploadJson.document.fileType, 'txt');
+      assert.match(docUploadJson.document.text, /20 de enero de 2027/);
+      assert.ok(docUploadJson.analysis.wordCount >= 18);
     });
 
     // Verify persistence across new createApp instance pointing at same tmpDir

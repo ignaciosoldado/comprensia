@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Check, Copy, FileEdit, Loader2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, Check, Copy, FileEdit, FileUp, Loader2 } from 'lucide-react';
 import type {
   EmploymentInclusionSummary,
   LanguageAnalysisResult,
@@ -8,6 +8,7 @@ import type {
 } from '../../shared/types';
 import { analyseLanguageDeterministically } from '../../shared/languageMetrics';
 import { SUPPORTED_LOCALES } from '../i18n/locales';
+import { copyToClipboardSafe, safeParseJson } from '../utils/http';
 
 const SAMPLE_ADMIN_ES =
   'La cumplimentación de la presente solicitud estará supeditada a la acreditación fehaciente de los requisitos estipulados en la normativa de aplicación. En su caso, deberá remitirlo en cuanto pueda antes del 04/05/2026 al órgano competente según BOE.';
@@ -47,11 +48,91 @@ export function LanguagePage() {
   const [rewrite, setRewrite] = useState<LanguageRewrite | null>(null);
   const [editableDraft, setEditableDraft] = useState('');
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMeta, setUploadMeta] = useState<{
+    fileName: string;
+    fileType: string;
+    pageCount: number;
+    extractedChars: number;
+    likelyScannedPdf: boolean;
+    warnings: string[];
+  } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [acceptedChanges, setAcceptedChanges] = useState<Record<number, boolean>>({});
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const runDeterministicLocal = (value: string) => {
     setAnalysis(analyseLanguageDeterministically(value, 'auto'));
+  };
+
+  const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    setUploadMeta(null);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError('El archivo supera el límite de 5 MB. Divide el documento o pega un fragmento concreto.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('includeEmployment', String(includeEmployment));
+
+      const res = await fetch('/api/v1/language/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await safeParseJson<{
+        userMessage?: string;
+        document?: {
+          fileName: string;
+          fileType: string;
+          pageCount: number;
+          extractedChars: number;
+          likelyScannedPdf?: boolean;
+          warnings?: string[];
+          text?: string;
+        };
+        analysis?: LanguageAnalysisResult | null;
+        employmentSummary?: EmploymentInclusionSummary | null;
+      }>(res);
+      if (!res.ok || !data?.document) {
+        setUploadError(data?.userMessage || 'No se pudo leer este documento.');
+        return;
+      }
+
+      const doc = data.document;
+      setUploadMeta({
+        fileName: doc.fileName,
+        fileType: doc.fileType,
+        pageCount: doc.pageCount,
+        extractedChars: doc.extractedChars,
+        likelyScannedPdf: Boolean(doc.likelyScannedPdf),
+        warnings: Array.isArray(doc.warnings) ? doc.warnings : [],
+      });
+      setRewrite(null);
+
+      if (doc.text) {
+        setText(doc.text);
+        if (data.analysis) {
+          setAnalysis(data.analysis);
+        } else {
+          runDeterministicLocal(doc.text);
+        }
+        setEmploymentSummary(data.employmentSummary || null);
+      }
+    } catch {
+      setUploadError('No se pudo conectar con el extractor de documentos en este momento.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
   };
 
   const runServerAnalysis = async (value: string, withEmployment: boolean) => {
@@ -66,9 +147,11 @@ export function LanguagePage() {
         }),
       });
       if (res.ok) {
-        const data = await res.json();
-        setAnalysis(data);
-        setEmploymentSummary(data.employmentSummary || null);
+        const data = await safeParseJson<LanguageAnalysisResult & { employmentSummary?: EmploymentInclusionSummary }>(res);
+        if (data) {
+          setAnalysis(data);
+          setEmploymentSummary(data.employmentSummary || null);
+        }
       }
     } catch {
       runDeterministicLocal(value);
@@ -79,6 +162,7 @@ export function LanguagePage() {
     e.preventDefault();
     if (!text.trim()) return;
     setLoading(true);
+    setUploadError(null);
     await runServerAnalysis(text, includeEmployment);
     try {
       const res = await fetch('/api/v1/language/rewrite', {
@@ -93,7 +177,11 @@ export function LanguagePage() {
           allowAi: true,
         }),
       });
-      const data = (await res.json()) as LanguageRewrite;
+      const data = await safeParseJson<LanguageRewrite & { userMessage?: string }>(res);
+      if (!res.ok || !data?.revisedText) {
+        setUploadError(data?.userMessage || 'No se pudo generar la propuesta editorial en este momento.');
+        return;
+      }
       setRewrite(data);
       setEditableDraft(data.revisedText);
       const initialAccepted: Record<number, boolean> = {};
@@ -101,6 +189,8 @@ export function LanguagePage() {
         initialAccepted[idx] = true;
       });
       setAcceptedChanges(initialAccepted);
+    } catch {
+      setUploadError('Error de red al solicitar la adaptación del texto.');
     } finally {
       setLoading(false);
     }
@@ -122,9 +212,10 @@ export function LanguagePage() {
   const handleCopy = async () => {
     const out = editableDraft || rewrite?.revisedText;
     if (!out) return;
-    await navigator.clipboard.writeText(out);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (await copyToClipboardSafe(out)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
@@ -146,12 +237,35 @@ export function LanguagePage() {
         <section className="lg:col-span-6 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              Texto de entrada
+              Texto o documento de entrada
             </h2>
-            <div className="flex flex-wrap gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <input
+                ref={fileInputRef}
+                id="language-file-upload"
+                type="file"
+                accept=".pdf,.txt,.md,.html,.htm,application/pdf,text/plain,text/markdown,text/html"
+                onChange={handleDocumentUpload}
+                className="sr-only"
+              />
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] font-semibold text-[var(--text-primary)] hover:border-[var(--interactive)] cursor-pointer disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileUp size={14} aria-hidden="true" />
+                )}
+                {uploading ? 'Extrayendo...' : 'Subir .pdf / .txt'}
+              </button>
               <button
                 type="button"
                 onClick={() => {
+                  setUploadMeta(null);
+                  setUploadError(null);
                   setText(SAMPLE_ADMIN_ES);
                   runDeterministicLocal(SAMPLE_ADMIN_ES);
                   setRewrite(null);
@@ -163,6 +277,8 @@ export function LanguagePage() {
               <button
                 type="button"
                 onClick={() => {
+                  setUploadMeta(null);
+                  setUploadError(null);
                   setText(SAMPLE_CP_DEMO);
                   runDeterministicLocal(SAMPLE_CP_DEMO);
                   setRewrite(null);
@@ -174,6 +290,8 @@ export function LanguagePage() {
               <button
                 type="button"
                 onClick={() => {
+                  setUploadMeta(null);
+                  setUploadError(null);
                   setText(SAMPLE_JOB_AD);
                   setIncludeEmployment(true);
                   runServerAnalysis(SAMPLE_JOB_AD, true);
@@ -185,6 +303,25 @@ export function LanguagePage() {
               </button>
             </div>
           </div>
+
+          {uploadError && (
+            <div role="alert" className="rounded-lg border border-[var(--danger)] p-3 text-xs text-[var(--danger)] font-medium">
+              {uploadError}
+            </div>
+          )}
+
+          {uploadMeta && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-xs space-y-1">
+              <p className="font-semibold text-[var(--text-primary)]">
+                Documento extraído: {uploadMeta.fileName} ({uploadMeta.fileType.toUpperCase()}) · {uploadMeta.pageCount} pág. · {uploadMeta.extractedChars.toLocaleString('es-ES')} caracteres
+              </p>
+              {uploadMeta.warnings.map((w, idx) => (
+                <p key={idx} className="text-[var(--warning)]">
+                  {w}
+                </p>
+              ))}
+            </div>
+          )}
 
           <form onSubmit={handleRewrite} className="space-y-4">
             <div>
@@ -200,7 +337,7 @@ export function LanguagePage() {
                   runDeterministicLocal(e.target.value);
                 }}
                 className="w-full p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] text-sm leading-relaxed"
-                placeholder="Pega aquí un párrafo administrativo, aviso legal, instrucciones o oferta de empleo..."
+                placeholder="Pega aquí un párrafo administrativo, aviso legal, instrucciones o sube un documento PDF o TXT..."
               />
             </div>
 

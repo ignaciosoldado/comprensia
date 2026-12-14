@@ -47,7 +47,7 @@ export function FloatingAccessMenu() {
 
   return (
     <>
-      <div className="fixed bottom-4 left-4 z-40">
+      <div className="comprensia-floating-access fixed bottom-4 left-4 z-40">
         <button
           ref={triggerRef}
           type="button"
@@ -69,7 +69,7 @@ export function FloatingAccessMenu() {
           role="dialog"
           aria-modal="false"
           aria-labelledby="comprensia-a11y-title"
-          className="fixed bottom-16 left-4 right-4 sm:right-auto sm:w-[400px] max-h-[82vh] overflow-y-auto z-50 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xl p-5 space-y-5"
+          className="comprensia-floating-access fixed bottom-16 left-4 right-4 sm:right-auto sm:w-[400px] max-h-[82vh] overflow-y-auto z-50 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xl p-5 space-y-5"
         >
           <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
             <div>

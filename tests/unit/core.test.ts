@@ -23,9 +23,36 @@ import {
   validateUrlSyntax,
 } from '../../src/server/ssrf';
 import { analyzeHtmlDeterministically } from '../../src/server/auditEngine';
+import { DocumentExtractionError, extractDocumentText } from '../../src/server/documentExtractor';
+import { exportAuditAsHtml } from '../../src/server/exportReport';
 import { LocalDiskStore } from '../../src/server/storage';
 import { getDictionary, SUPPORTED_LOCALES } from '../../src/client/i18n/locales';
 import { DEMO_FIXTURES } from '../../src/shared/demoFixtures';
+
+function buildMinimalPdfBuffer(textContent: string): Buffer {
+  const escaped = textContent.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const streamBody = escaped ? `BT\n/F1 12 Tf\n72 720 Td\n(${escaped}) Tj\nET\n` : '';
+  const objs = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${Buffer.byteLength(streamBody, 'ascii')} >>\nstream\n${streamBody}endstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [0];
+  for (const obj of objs) {
+    offsets.push(Buffer.byteLength(pdf, 'ascii'));
+    pdf += obj;
+  }
+  const xrefPos = Buffer.byteLength(pdf, 'ascii');
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objs.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, 'ascii');
+}
 
 test('SSRF syntax & IP blocking rejects loopback, private, metadata, and alternate IP notations', async () => {
   const blockedUrls = [
@@ -296,4 +323,71 @@ test('All 27 European language dictionaries (24 EU official + ca/gl/eu) are comp
       assert.ok(val.trim().length > 0, `Empty key "${key}" for locale ${loc.code}`);
     }
   }
+});
+
+test('Document extractor extracts selectable PDF, HTML, and TXT cleanly and flags empty scanned PDFs honestly', async () => {
+  const txtDoc = await extractDocumentText({
+    buffer: Buffer.from('Para solicitar la ayuda presenta tu DNI antes del 4 de mayo.', 'utf8'),
+    fileName: 'aviso.txt',
+    mimeType: 'text/plain',
+  });
+  assert.equal(txtDoc.fileType, 'txt');
+  assert.match(txtDoc.text, /solicitar la ayuda/i);
+
+  const htmlDoc = await extractDocumentText({
+    buffer: Buffer.from('<html><body><script>evil()</script><p>Texto limpio para lectura.</p></body></html>', 'utf8'),
+    fileName: 'pagina.html',
+    mimeType: 'text/html',
+  });
+  assert.equal(htmlDoc.fileType, 'html');
+  assert.equal(htmlDoc.text, 'Texto limpio para lectura.');
+
+  const validPdf = buildMinimalPdfBuffer('Comunicacion administrativa clara en Malaga.');
+  const pdfDoc = await extractDocumentText({
+    buffer: validPdf,
+    fileName: 'resolucion.pdf',
+    mimeType: 'application/pdf',
+  });
+  assert.equal(pdfDoc.fileType, 'pdf');
+  assert.equal(pdfDoc.pageCount, 1);
+  assert.equal(pdfDoc.likelyScannedPdf, false);
+  assert.match(pdfDoc.text, /Comunicacion administrativa clara/i);
+
+  const blankPdf = buildMinimalPdfBuffer('');
+  const scannedDoc = await extractDocumentText({
+    buffer: blankPdf,
+    fileName: 'escaneado.pdf',
+    mimeType: 'application/pdf',
+  });
+  assert.equal(scannedDoc.likelyScannedPdf, true);
+  assert.ok(scannedDoc.warnings.some((w) => w.includes('escaneado')));
+
+  await assert.rejects(
+    () =>
+      extractDocumentText({
+        buffer: Buffer.from('fake', 'utf8'),
+        fileName: 'malware.exe',
+        mimeType: 'application/x-msdownload',
+      }),
+    DocumentExtractionError
+  );
+});
+
+test('exportAuditAsHtml includes A4 print stylesheet, 10 dimensions, and optional autoprint trigger', async () => {
+  const sampleHtml = '<html lang="es"><head><title>Tramite Prueba</title></head><body><h1>Solicitud</h1><a href="/x">Pulsa aquí</a></body></html>';
+  const auditWithDims = await analyzeHtmlDeterministically({
+    auditId: 'aud-html-exp-1',
+    targetUrl: 'https://example.org/tramite',
+    html: sampleHtml,
+    bytesReceived: Buffer.byteLength(sampleHtml, 'utf8'),
+    mode: 'static',
+    stateLabel: 'Live analysis',
+  });
+  const html = exportAuditAsHtml(auditWithDims, 'executive', {
+    autoPrint: true,
+  });
+  assert.match(html, /@page\s*\{\s*size:\s*A4;/);
+  assert.match(html, /@media print/);
+  assert.match(html, /window\.print\(\)/);
+  assert.match(html, /Matriz de 10 dimensiones/);
 });

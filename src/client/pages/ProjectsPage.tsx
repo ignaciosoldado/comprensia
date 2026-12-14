@@ -1,12 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRightLeft, FolderPlus, Plus } from 'lucide-react';
+import { ArrowRightLeft, Cloud, FolderPlus, Lock, LogIn, Plus, Printer } from 'lucide-react';
 import type {
   Audit,
   AuditComparison,
+  AuditFinding,
   Project,
+  ResponsibleRole,
   UserTest,
 } from '../../shared/types';
 import type { AppRoute } from '../components/Layout';
+import { useAuth } from '../context/AuthContext';
+import {
+  createCloudProject,
+  createCloudUserTest,
+  listAdminPilotSubmissions,
+  listCloudAudits,
+  listCloudFindings,
+  listCloudProjects,
+  listCloudUserTests,
+  saveAuditToCloudProject,
+  updateCloudFindingTriage,
+  updatePilotSubmissionStatus,
+  type CloudAuditRecord,
+  type CloudPilotRecord,
+} from '../services/cloudStore';
+import { normalizeAuditUrlInput, safeParseJson } from '../utils/http';
 
 interface ProjectsPageProps {
   navigate: (to: AppRoute, query?: string) => void;
@@ -22,22 +40,50 @@ interface SavedAuditSummary {
   findingsCount: number;
 }
 
+const ROLE_OPTIONS: Array<{ value: ResponsibleRole; label: string }> = [
+  { value: 'developer', label: 'Desarrollo' },
+  { value: 'designer', label: 'Diseño / UX' },
+  { value: 'copywriter', label: 'Redacción' },
+  { value: 'translator', label: 'Traducción' },
+  { value: 'legal', label: 'Legal' },
+  { value: 'hr', label: 'RR. HH.' },
+  { value: 'customer-service', label: 'Atención' },
+  { value: 'accessibility', label: 'Accesibilidad' },
+  { value: 'management', label: 'Dirección' },
+];
+
+const STATUS_OPTIONS: Array<{ value: AuditFinding['status']; label: string }> = [
+  { value: 'open', label: 'Abierto' },
+  { value: 'needs-review', label: 'Revisar' },
+  { value: 'accepted', label: 'Aceptado' },
+  { value: 'fixed', label: 'Corregido' },
+  { value: 'dismissed', label: 'Descartado' },
+];
+
 export function ProjectsPage({ navigate }: ProjectsPageProps) {
+  const { user, authReady, isAdmin, signingIn, signInWithGoogle } = useAuth();
+  const isCloudMode = Boolean(authReady && user && user.emailVerified);
+
   const [projects, setProjects] = useState<Project[]>([]);
-  const [audits, setAudits] = useState<SavedAuditSummary[]>([]);
+  const [localAudits, setLocalAudits] = useState<SavedAuditSummary[]>([]);
+  const [cloudAudits, setCloudAudits] = useState<CloudAuditRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [userTests, setUserTests] = useState<UserTest[]>([]);
+  const [pilotSubmissions, setPilotSubmissions] = useState<CloudPilotRecord[]>([]);
+  const [cloudNotice, setCloudNotice] = useState<string | null>(null);
 
   // Create project form
   const [projName, setProjName] = useState('');
   const [projUrl, setProjUrl] = useState('');
   const [projSector, setProjSector] = useState('Entidad social / tercer sector');
   const [projError, setProjError] = useState<string | null>(null);
+  const [savingProj, setSavingProj] = useState(false);
 
-  // Attach audit
+  // Attach / sync audit
   const [auditToAttach, setAuditToAttach] = useState('');
+  const [attaching, setAttaching] = useState(false);
 
-  // Before / After compare
+  // Before / After compare (always backed by full stored audits)
   const [beforeId, setBeforeId] = useState('demo-fixture-before');
   const [afterId, setAfterId] = useState('demo-fixture-after');
   const [comparison, setComparison] = useState<AuditComparison | null>(null);
@@ -54,10 +100,13 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
   const [anonymised, setAnonymised] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
 
-  // Loaded full audit for quick backlog inspect
-  const [inspectedAudit, setInspectedAudit] = useState<Audit | null>(null);
+  // Findings detail view (works for both local audit & cloud audit)
+  const [inspectedTitle, setInspectedTitle] = useState<string>('');
+  const [inspectedAuditId, setInspectedAuditId] = useState<string>('');
+  const [inspectedFindings, setInspectedFindings] = useState<AuditFinding[]>([]);
+  const [inspectedSource, setInspectedSource] = useState<'local' | 'cloud' | null>(null);
 
-  const loadAll = async (focusProjId?: string) => {
+  const loadLocalWorkspace = async (focusProjId?: string) => {
     const [pRes, aRes, uRes] = await Promise.all([
       fetch('/api/v1/projects'),
       fetch('/api/v1/audits'),
@@ -69,13 +118,13 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
       setProjects(list);
       if (focusProjId) {
         setSelectedProjectId(focusProjId);
-      } else if (!selectedProjectId && list.length > 0) {
+      } else if (list.length > 0 && !list.some((p) => p.id === selectedProjectId)) {
         setSelectedProjectId(list[0].id);
       }
     }
     if (aRes.ok) {
       const aData = await aRes.json();
-      setAudits(aData.audits || []);
+      setLocalAudits(aData.audits || []);
     }
     if (uRes.ok) {
       const uData = await uRes.json();
@@ -83,64 +132,183 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
     }
   };
 
+  const loadCloudProjectChildren = async (uid: string, projId: string) => {
+    if (!projId) {
+      setCloudAudits([]);
+      setUserTests([]);
+      return;
+    }
+    const [auds, uts] = await Promise.all([
+      listCloudAudits(uid, projId),
+      listCloudUserTests(uid, projId),
+    ]);
+    setCloudAudits(auds);
+    setUserTests(uts);
+  };
+
+  const loadCloudWorkspace = async (focusProjId?: string) => {
+    if (!user || !user.emailVerified) return;
+    setCloudNotice(null);
+    try {
+      const [aRes, cloudProjs, pilots] = await Promise.all([
+        fetch('/api/v1/audits'),
+        listCloudProjects(user.uid),
+        listAdminPilotSubmissions(user).catch(() => []),
+      ]);
+      if (aRes.ok) {
+        const aData = await aRes.json();
+        setLocalAudits(aData.audits || []);
+      }
+      setProjects(cloudProjs);
+      setPilotSubmissions(pilots);
+      const nextId =
+        focusProjId ||
+        (cloudProjs.some((p) => p.id === selectedProjectId) ? selectedProjectId : cloudProjs[0]?.id || '');
+      setSelectedProjectId(nextId);
+      if (nextId) {
+        await loadCloudProjectChildren(user.uid, nextId);
+      } else {
+        setCloudAudits([]);
+        setUserTests([]);
+      }
+    } catch {
+      setCloudNotice('No se pudo cargar Firestore en este momento; puedes seguir usando el comparador local.');
+    }
+  };
+
   useEffect(() => {
-    loadAll();
-  }, []);
+    if (!authReady) return;
+    if (isCloudMode) {
+      loadCloudWorkspace();
+    } else {
+      setPilotSubmissions([]);
+      setCloudAudits([]);
+      loadLocalWorkspace();
+    }
+  }, [authReady, isCloudMode, user?.uid]);
+
+  useEffect(() => {
+    if (isCloudMode && user && selectedProjectId) {
+      loadCloudProjectChildren(user.uid, selectedProjectId).catch(() => {});
+    }
+  }, [selectedProjectId, isCloudMode, user?.uid]);
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null;
-  const projectAudits = selectedProject
-    ? audits.filter((a) => selectedProject.auditIds.includes(a.id) || a.projectId === selectedProject.id)
-    : audits;
+  const visibleAudits: SavedAuditSummary[] = isCloudMode
+    ? cloudAudits.map((ca) => ({
+        id: ca.id,
+        projectId: ca.projectId,
+        targetUrl: ca.targetUrl,
+        pageTitle: ca.pageTitle,
+        mode: ca.mode,
+        completedAt: ca.createdAt,
+        findingsCount: ca.findingsCount,
+      }))
+    : selectedProject
+      ? localAudits.filter(
+          (a) => selectedProject.auditIds.includes(a.id) || a.projectId === selectedProject.id
+        )
+      : localAudits;
 
-  const projectUserTests = selectedProject
-    ? userTests.filter((ut) => ut.projectId === selectedProject.id)
-    : userTests;
+  const visibleUserTests = isCloudMode
+    ? userTests
+    : selectedProject
+      ? userTests.filter((ut) => ut.projectId === selectedProject.id)
+      : userTests;
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     setProjError(null);
-    const res = await fetch('/api/v1/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: projName.trim(),
-        baseUrl: projUrl.trim(),
-        sector: projSector,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setProjError(data.userMessage || 'No se pudo crear el proyecto.');
-      return;
+    setSavingProj(true);
+    try {
+      const normalizedUrl = normalizeAuditUrlInput(projUrl);
+      if (isCloudMode && user) {
+        const created = await createCloudProject(user.uid, {
+          name: projName.trim(),
+          baseUrl: normalizedUrl,
+          sector: projSector.trim(),
+        });
+        setProjName('');
+        setProjUrl('');
+        await loadCloudWorkspace(created.id);
+      } else {
+        const res = await fetch('/api/v1/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: projName.trim(),
+            baseUrl: normalizedUrl,
+            sector: projSector,
+          }),
+        });
+        const data = await safeParseJson<{ id?: string; userMessage?: string }>(res);
+        if (!res.ok || !data?.id) {
+          setProjError(data?.userMessage || 'No se pudo crear el proyecto.');
+          return;
+        }
+        setProjName('');
+        setProjUrl('');
+        await loadLocalWorkspace(data.id);
+      }
+    } catch (err) {
+      setProjError(err instanceof Error ? err.message : 'No se pudo guardar el proyecto.');
+    } finally {
+      setSavingProj(false);
     }
-    setProjName('');
-    setProjUrl('');
-    await loadAll(data.id);
   };
 
   const handleAttachAudit = async () => {
     if (!selectedProjectId || !auditToAttach) return;
-    const res = await fetch(`/api/v1/projects/${selectedProjectId}/attach`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ auditId: auditToAttach }),
-    });
-    if (res.ok) {
-      setAuditToAttach('');
-      await loadAll(selectedProjectId);
+    setAttaching(true);
+    setCloudNotice(null);
+    try {
+      if (isCloudMode && user) {
+        const res = await fetch(`/api/v1/audits/${encodeURIComponent(auditToAttach)}`);
+        if (!res.ok) {
+          setCloudNotice('No se pudo recuperar el diagnóstico local para subirlo a la nube.');
+          return;
+        }
+        const fullAudit = await safeParseJson<Audit>(res);
+        if (!fullAudit) return;
+        await saveAuditToCloudProject(user.uid, selectedProjectId, fullAudit);
+        setAuditToAttach('');
+        await loadCloudWorkspace(selectedProjectId);
+      } else {
+        const res = await fetch(`/api/v1/projects/${selectedProjectId}/attach`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auditId: auditToAttach }),
+        });
+        if (res.ok) {
+          setAuditToAttach('');
+          await loadLocalWorkspace(selectedProjectId);
+        }
+      }
+    } catch {
+      setCloudNotice('No se pudo vincular el diagnóstico al proyecto en este momento.');
+    } finally {
+      setAttaching(false);
     }
   };
 
   const handleCompare = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!beforeId || !afterId) return;
-    const res = await fetch('/api/v1/audits/compare', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ beforeAuditId: beforeId, afterAuditId: afterId }),
-    });
-    if (res.ok) {
-      setComparison((await res.json()) as AuditComparison);
+    setCloudNotice(null);
+    try {
+      const res = await fetch('/api/v1/audits/compare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ beforeAuditId: beforeId, afterAuditId: afterId }),
+      });
+      const data = await safeParseJson<AuditComparison & { userMessage?: string }>(res);
+      if (res.ok && data) {
+        setComparison(data);
+      } else {
+        setCloudNotice(data?.userMessage || 'No se pudieron comparar esas dos auditorías.');
+      }
+    } catch {
+      setCloudNotice('No se pudo completar la comparativa en este momento.');
     }
   };
 
@@ -155,53 +323,188 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
       setTestError('Debes confirmar consentimiento informado y anonimización antes de registrar.');
       return;
     }
-    const res = await fetch('/api/v1/user-tests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        projectId: selectedProjectId,
-        task: testTask,
-        audienceDescription: testAudience,
-        participantCount: Number(testParticipants) || 1,
-        methodology: testMethodology,
-        completionRate: Number(testCompletionRate),
-        comprehensionScore: Number(testComprehensionScore),
-        notes: testNotes
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        consentRecorded: true,
-        anonymised: true,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setTestError(data.userMessage || 'No se pudo registrar la prueba.');
-      return;
+
+    const parsedNotes = testNotes
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    try {
+      if (isCloudMode && user) {
+        await createCloudUserTest(user.uid, selectedProjectId, {
+          task: testTask,
+          audienceDescription: testAudience,
+          participantCount: Number(testParticipants) || 1,
+          methodology: testMethodology,
+          completionRate: Number(testCompletionRate),
+          comprehensionScore: Number(testComprehensionScore),
+          notes: parsedNotes,
+          consentRecorded: true,
+          anonymised: true,
+        });
+        setTestNotes('');
+        await loadCloudProjectChildren(user.uid, selectedProjectId);
+      } else {
+        const res = await fetch('/api/v1/user-tests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: selectedProjectId,
+            task: testTask,
+            audienceDescription: testAudience,
+            participantCount: Number(testParticipants) || 1,
+            methodology: testMethodology,
+            completionRate: Number(testCompletionRate),
+            comprehensionScore: Number(testComprehensionScore),
+            notes: parsedNotes,
+            consentRecorded: true,
+            anonymised: true,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setTestError(data.userMessage || 'No se pudo registrar la prueba.');
+          return;
+        }
+        setTestNotes('');
+        await loadLocalWorkspace(selectedProjectId);
+      }
+    } catch {
+      setTestError('No se pudo guardar el registro de prueba en este momento.');
     }
-    setTestNotes('');
-    await loadAll(selectedProjectId);
   };
 
-  const inspectAuditDetails = async (auditId: string) => {
-    const res = await fetch(`/api/v1/audits/${encodeURIComponent(auditId)}`);
-    if (res.ok) {
-      setInspectedAudit((await res.json()) as Audit);
+  const inspectAuditDetails = async (auditId: string, pageTitle: string) => {
+    try {
+      if (isCloudMode && user && selectedProjectId) {
+        const list = await listCloudFindings(user.uid, selectedProjectId, auditId);
+        setInspectedAuditId(auditId);
+        setInspectedTitle(pageTitle);
+        setInspectedFindings(list);
+        setInspectedSource('cloud');
+      } else {
+        const res = await fetch(`/api/v1/audits/${encodeURIComponent(auditId)}`);
+        const data = await safeParseJson<Audit>(res);
+        if (res.ok && data) {
+          setInspectedAuditId(auditId);
+          setInspectedTitle(data.pageTitle);
+          setInspectedFindings(data.findings);
+          setInspectedSource('local');
+        }
+      }
+    } catch {
+      setCloudNotice('No se pudo abrir la tabla de hallazgos en este momento.');
+    }
+  };
+
+  const handleFindingTriage = async (
+    finding: AuditFinding,
+    patch: { status?: AuditFinding['status']; responsibleRole?: ResponsibleRole }
+  ) => {
+    const nextStatus = patch.status ?? finding.status;
+    const nextRole = patch.responsibleRole ?? finding.responsibleRole ?? 'developer';
+
+    try {
+      if (inspectedSource === 'cloud' && selectedProjectId && inspectedAuditId) {
+        await updateCloudFindingTriage(selectedProjectId, inspectedAuditId, finding.id, {
+          status: nextStatus,
+          responsibleRole: nextRole,
+        });
+      } else {
+        const res = await fetch(`/api/v1/audits/${inspectedAuditId}/findings/${finding.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus, responsibleRole: nextRole }),
+        });
+        if (!res.ok) return;
+      }
+
+      setInspectedFindings((prev) =>
+        prev.map((item) =>
+          item.id === finding.id
+            ? { ...item, status: nextStatus, responsibleRole: nextRole }
+            : item
+        )
+      );
+    } catch {
+      setCloudNotice('No se pudo actualizar el estado del hallazgo en la nube.');
+    }
+  };
+
+  const handlePilotStatusChange = async (
+    submissionId: string,
+    status: 'submitted' | 'reviewed' | 'accepted' | 'archived'
+  ) => {
+    try {
+      await updatePilotSubmissionStatus(submissionId, status);
+      setPilotSubmissions((prev) =>
+        prev.map((s) => (s.id === submissionId ? { ...s, status } : s))
+      );
+    } catch {
+      setCloudNotice('No se pudo cambiar el estado del piloto.');
     }
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-      <header className="space-y-2 max-w-3xl">
-        <p className="text-xs font-semibold text-[var(--interactive)]">
-          Comprensia Projects · Seguimiento persistente, comparativas Antes/Después y validación con personas
-        </p>
-        <h1 className="font-display text-3xl font-bold text-[var(--text-primary)]">
-          Proyectos web, comparativas y registro de pruebas reales
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Agrupa auditorías guardadas por proyecto, compara versiones Antes y Después con cifras medidas reales y documenta pruebas de comprensión con personas usuarias anonimizadas.
-        </p>
+      <header className="space-y-4">
+        <div className="space-y-2 max-w-3xl">
+          <p className="text-xs font-semibold text-[var(--interactive)]">
+            Comprensia Projects · Modo mixto público / cuenta privada en la nube
+          </p>
+          <h1 className="font-display text-3xl font-bold text-[var(--text-primary)]">
+            Proyectos web, comparativas y registro de pruebas reales
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Agrupa auditorías por proyecto, compara versiones Antes y Después con cifras medidas y documenta sesiones anonimizadas con personas usuarias.
+          </p>
+        </div>
+
+        {/* Mixed-mode status bar */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+          {isCloudMode && user ? (
+            <div className="flex items-start gap-2.5">
+              <Cloud size={18} className="text-[var(--interactive)] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  Espacio privado en la nube activo ({user.email})
+                </p>
+                <p className="text-[var(--text-secondary)]">
+                  Tus proyectos, hallazgos y pruebas con personas se sincronizan en Firestore bajo acceso exclusivo de tu cuenta.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-start gap-2.5">
+                <Lock size={18} className="text-[var(--text-muted)] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Modo demostración pública (sesión local del servidor)
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    Puedes probar todas las funciones sin registro. Inicia sesión con Google si quieres conservar tu espacio privado en la nube entre dispositivos.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => signInWithGoogle()}
+                className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-lg bg-[#0F2D4A] text-white font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <LogIn size={15} aria-hidden="true" />
+                {signingIn ? 'Conectando...' : 'Acceder con Google'}
+              </button>
+            </>
+          )}
+        </div>
+
+        {cloudNotice && (
+          <p role="alert" className="text-xs font-medium text-[var(--warning)]">
+            {cloudNotice}
+          </p>
+        )}
       </header>
 
       {/* Top Grid: Create Project + Select Active Project */}
@@ -209,7 +512,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
         <section className="lg:col-span-5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 space-y-4">
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
             <FolderPlus size={18} aria-hidden="true" />
-            Crear proyecto persistente
+            {isCloudMode ? 'Crear proyecto en tu nube privada' : 'Crear proyecto en modo demo local'}
           </h2>
           <form onSubmit={handleCreateProject} className="space-y-3 text-sm">
             <div>
@@ -253,10 +556,11 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
             {projError && <p role="alert" className="text-xs text-[var(--danger)]">{projError}</p>}
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 min-h-10 px-4 py-2 rounded-lg bg-[var(--interactive)] text-white text-xs font-semibold hover:bg-[var(--interactive-hover)] cursor-pointer"
+              disabled={savingProj}
+              className="inline-flex items-center gap-1.5 min-h-10 px-4 py-2 rounded-lg bg-[var(--interactive)] text-white text-xs font-semibold hover:bg-[var(--interactive-hover)] disabled:opacity-50 cursor-pointer"
             >
               <Plus size={15} aria-hidden="true" />
-              Guardar proyecto
+              {savingProj ? 'Guardando...' : isCloudMode ? 'Guardar en nube' : 'Guardar proyecto'}
             </button>
           </form>
         </section>
@@ -264,7 +568,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
         <section className="lg:col-span-7 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
             <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              Proyectos registrados ({projects.length})
+              {isCloudMode ? 'Tus proyectos en la nube' : 'Proyectos registrados en demo'} ({projects.length})
             </h2>
             {projects.length > 0 && (
               <div className="flex items-center gap-2 text-xs">
@@ -277,7 +581,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.auditIds.length} auditorías)
+                      {p.name}
                     </option>
                   ))}
                 </select>
@@ -287,7 +591,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
 
           {projects.length === 0 ? (
             <p className="text-sm text-[var(--text-secondary)]">
-              Aún no hay proyectos creados. Crea uno a la izquierda o vincula diagnósticos realizados en /audit.
+              Aún no hay proyectos en este espacio. Crea uno a la izquierda para organizar auditorías, triaje y pruebas de comprensión.
             </p>
           ) : (
             <div className="space-y-4">
@@ -317,8 +621,12 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                   onChange={(e) => setAuditToAttach(e.target.value)}
                   className="flex-1 min-h-9 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)]"
                 >
-                  <option value="">Seleccionar auditoría guardada para vincular...</option>
-                  {audits.map((a) => (
+                  <option value="">
+                    {isCloudMode
+                      ? 'Subir diagnóstico reciente de esta sesión a la nube...'
+                      : 'Seleccionar auditoría guardada para vincular...'}
+                  </option>
+                  {localAudits.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.pageTitle} ({a.mode}, {a.findingsCount} hallazgos)
                     </option>
@@ -327,10 +635,10 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                 <button
                   type="button"
                   onClick={handleAttachAudit}
-                  disabled={!auditToAttach || !selectedProjectId}
+                  disabled={!auditToAttach || !selectedProjectId || attaching}
                   className="min-h-9 px-3 py-1.5 rounded border border-[var(--border)] font-semibold hover:border-[var(--interactive)] disabled:opacity-50 cursor-pointer"
                 >
-                  Vincular al proyecto
+                  {attaching ? 'Sincronizando...' : isCloudMode ? 'Sincronizar en nube' : 'Vincular al proyecto'}
                 </button>
               </div>
 
@@ -341,11 +649,11 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                       <th className="py-2 pr-2">Auditoría</th>
                       <th className="py-2 px-2">Modo</th>
                       <th className="py-2 px-2 text-right">Hallazgos</th>
-                      <th className="py-2 pl-2 text-right">Detalle</th>
+                      <th className="py-2 pl-2 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {projectAudits.map((a) => (
+                    {visibleAudits.map((a) => (
                       <tr key={a.id} className="border-b border-[var(--border)] last:border-b-0">
                         <td className="py-2 pr-2">
                           <p className="font-semibold text-[var(--text-primary)]">{a.pageTitle}</p>
@@ -353,14 +661,24 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                         </td>
                         <td className="py-2 px-2 font-mono">{a.mode}</td>
                         <td className="py-2 px-2 text-right font-mono">{a.findingsCount}</td>
-                        <td className="py-2 pl-2 text-right">
+                        <td className="py-2 pl-2 text-right space-x-3 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => inspectAuditDetails(a.id)}
+                            onClick={() => inspectAuditDetails(a.id, a.pageTitle)}
                             className="underline text-[var(--interactive)] cursor-pointer"
                           >
                             Ver tabla
                           </button>
+                          {localAudits.some((la) => la.id === a.id) && (
+                            <button
+                              type="button"
+                              onClick={() => navigate('/report', `?id=${encodeURIComponent(a.id)}`)}
+                              className="inline-flex items-center gap-1 underline text-[var(--text-primary)] cursor-pointer"
+                            >
+                              <Printer size={12} aria-hidden="true" />
+                              PDF
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -372,15 +690,15 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
         </section>
       </div>
 
-      {inspectedAudit && (
+      {inspectedSource && (
         <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 space-y-3">
           <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
             <h2 className="font-display text-lg font-bold">
-              Hallazgos de {inspectedAudit.pageTitle} ({inspectedAudit.findings.length})
+              Hallazgos de {inspectedTitle} ({inspectedFindings.length})
             </h2>
             <button
               type="button"
-              onClick={() => setInspectedAudit(null)}
+              onClick={() => setInspectedSource(null)}
               className="text-xs underline cursor-pointer"
             >
               Cerrar vista
@@ -397,17 +715,117 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                 </tr>
               </thead>
               <tbody>
-                {inspectedAudit.findings.map((f) => (
+                {inspectedFindings.map((f) => (
                   <tr key={f.id} className="border-b border-[var(--border)] last:border-b-0">
                     <td className="py-2 pr-3 font-mono uppercase">{f.severity}</td>
                     <td className="py-2 px-3">{f.title}</td>
-                    <td className="py-2 px-3 font-mono">{f.responsibleRole || 'developer'}</td>
-                    <td className="py-2 pl-3 font-mono">{f.status}</td>
+                    <td className="py-2 px-3">
+                      <select
+                        aria-label={`Rol para ${f.title}`}
+                        value={f.responsibleRole || 'developer'}
+                        onChange={(e) =>
+                          handleFindingTriage(f, { responsibleRole: e.target.value as ResponsibleRole })
+                        }
+                        className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+                      >
+                        {ROLE_OPTIONS.map((ro) => (
+                          <option key={ro.value} value={ro.value}>
+                            {ro.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-2 pl-3">
+                      <select
+                        aria-label={`Estado para ${f.title}`}
+                        value={f.status}
+                        onChange={(e) =>
+                          handleFindingTriage(f, { status: e.target.value as AuditFinding['status'] })
+                        }
+                        className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+                      >
+                        {STATUS_OPTIONS.map((so) => (
+                          <option key={so.value} value={so.value}>
+                            {so.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* Cloud Pilot Submissions Inbox (Admin / Owner visible only when authenticated) */}
+      {isCloudMode && (isAdmin || pilotSubmissions.length > 0) && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 space-y-4">
+          <div className="border-b border-[var(--border)] pb-3 space-y-1">
+            <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+              {isAdmin ? 'Buzón de pilotos recibidos (Administración)' : 'Tus solicitudes de piloto enviadas'}
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Registros almacenados en Firestore con acceso restringido al remitente o la dirección del proyecto.
+            </p>
+          </div>
+          {pilotSubmissions.length === 0 ? (
+            <p className="text-xs text-[var(--text-secondary)]">
+              Aún no hay solicitudes registradas en la nube.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                    <th className="py-2 pr-3">Organización</th>
+                    <th className="py-2 px-3">Contacto</th>
+                    <th className="py-2 px-3">Reto y alcance</th>
+                    <th className="py-2 pl-3">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pilotSubmissions.map((ps) => (
+                    <tr key={ps.id} className="border-b border-[var(--border)] last:border-b-0">
+                      <td className="py-2 pr-3 font-semibold">{ps.organisation}</td>
+                      <td className="py-2 px-3">
+                        <p>{ps.name}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">{ps.workEmail}</p>
+                      </td>
+                      <td className="py-2 px-3">
+                        <p>{ps.principalChallenge}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">{ps.estimatedSize}</p>
+                      </td>
+                      <td className="py-2 pl-3">
+                        {isAdmin ? (
+                          <select
+                            aria-label={`Estado piloto ${ps.organisation}`}
+                            value={ps.status}
+                            disabled={ps.status === 'archived'}
+                            onChange={(e) =>
+                              handlePilotStatusChange(
+                                ps.id,
+                                e.target.value as 'submitted' | 'reviewed' | 'accepted' | 'archived'
+                              )
+                            }
+                            className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+                          >
+                            <option value="submitted">Recibido</option>
+                            <option value="reviewed">Revisado</option>
+                            <option value="accepted">Aceptado</option>
+                            <option value="archived">Archivado</option>
+                          </select>
+                        ) : (
+                          <span className="font-mono">{ps.status}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
 
@@ -434,7 +852,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
               onChange={(e) => setBeforeId(e.target.value)}
               className="w-full min-h-10 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs"
             >
-              {audits.map((a) => (
+              {localAudits.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.pageTitle} ({a.id})
                 </option>
@@ -451,7 +869,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
               onChange={(e) => setAfterId(e.target.value)}
               className="w-full min-h-10 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs"
             >
-              {audits.map((a) => (
+              {localAudits.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.pageTitle} ({a.id})
                 </option>
@@ -656,9 +1074,9 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
 
           <div className="lg:col-span-6 space-y-4">
             <h3 className="text-sm font-bold text-[var(--text-primary)]">
-              Sesiones registradas ({projectUserTests.length})
+              Sesiones registradas ({visibleUserTests.length})
             </h3>
-            {projectUserTests.length === 0 ? (
+            {visibleUserTests.length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">
                 Sin pruebas reales registradas en este proyecto. Recuerda que actualmente en la Memoria 5.0 las pruebas con usuarios reales registradas son 0.
               </p>
@@ -674,7 +1092,7 @@ export function ProjectsPage({ navigate }: ProjectsPageProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {projectUserTests.map((ut) => (
+                    {visibleUserTests.map((ut) => (
                       <tr key={ut.id} className="border-b border-[var(--border)] last:border-b-0">
                         <td className="py-2 pr-2">
                           <p className="font-semibold">{ut.task}</p>

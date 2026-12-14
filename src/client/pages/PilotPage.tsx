@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { CheckCircle2, Download } from 'lucide-react';
 import { MEMORIA_5_SUMMARY } from '../../shared/businessPlanData';
 import type { PilotSubmission } from '../../shared/types';
+import { useAuth } from '../context/AuthContext';
+import { createCloudPilotSubmission } from '../services/cloudStore';
+import { normalizeAuditUrlInput, safeParseJson } from '../utils/http';
 
 export function PilotPage() {
+  const { user } = useAuth();
   const [form, setForm] = useState({
     organisation: '',
     name: '',
@@ -21,6 +25,7 @@ export function PilotPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<PilotSubmission | null>(null);
+  const [cloudSavedId, setCloudSavedId] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,15 +36,43 @@ export function PilotPage() {
     }
     setSubmitting(true);
     try {
+      const payload = {
+        ...form,
+        website: form.website.trim() ? normalizeAuditUrlInput(form.website) : '',
+      };
       const res = await fetch('/api/v1/pilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.userMessage || 'Revisa los campos obligatorios.');
+      const data = await safeParseJson<{ submission?: PilotSubmission; userMessage?: string }>(res);
+      if (!res.ok || !data?.submission) {
+        setError(data?.userMessage || 'Revisa los campos obligatorios.');
       } else {
+        let nextCloudId: string | null = null;
+        if (!user || user.emailVerified) {
+          try {
+            nextCloudId = await createCloudPilotSubmission(
+              user ? user.uid : null,
+              {
+                organisation: payload.organisation,
+                name: payload.name,
+                workEmail: payload.workEmail,
+                role: payload.role,
+                website: payload.website,
+                organisationType: payload.organisationType,
+                principalChallenge: payload.principalChallenge,
+                estimatedSize: payload.estimatedSize,
+                preferredLanguage: payload.preferredLanguage,
+                message: payload.message,
+                privacyConsent: true,
+              }
+            );
+          } catch {
+            // Local submission + JSON export remain valid even if cloud network is unreachable
+          }
+        }
+        setCloudSavedId(nextCloudId);
         setSubmitted(data.submission);
       }
     } catch {
@@ -82,10 +115,16 @@ export function PilotPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-[var(--success)] font-bold text-lg">
                 <CheckCircle2 size={22} aria-hidden="true" />
-                <span>Solicitud guardada en disco local ({submitted.id})</span>
+                <span>
+                  Solicitud registrada ({cloudSavedId ? `Nube ${cloudSavedId}` : `Local ${submitted.id}`})
+                </span>
               </div>
               <p className="text-sm text-[var(--text-secondary)]">
-                La ficha de piloto para <strong>{submitted.organisation}</strong> se ha registrado de forma persistente en el almacén local del servidor para exportación inmediata. No se ha enviado ningún correo externo automáticamente.
+                La ficha de piloto para <strong>{submitted.organisation}</strong>{' '}
+                {cloudSavedId
+                  ? 'se ha guardado de forma segura en Firestore y en el almacén local para descarga JSON.'
+                  : 'se ha registrado en el almacén local del servidor para descarga JSON.'}{' '}
+                No se ha enviado ningún correo externo automáticamente.
               </p>
               <div className="flex flex-wrap gap-3">
                 <button

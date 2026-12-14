@@ -191,3 +191,37 @@ h1, h2, h3, h4, .font-display {
   left: 1rem;
   top: 1rem;
 }
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f2d4a !important;
+  }
+  header,
+  footer,
+  .no-print,
+  .comprensia-floating-access {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-dossier {
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f2d4a !important;
+    padding: 0 !important;
+  }
+  .avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+

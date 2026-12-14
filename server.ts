@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
+import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
 import {
@@ -10,6 +11,11 @@ import {
   analyzeUrlSmart,
 } from './src/server/auditEngine';
 import { resolveChromeBinary } from './src/server/browserEngine';
+import {
+  DocumentExtractionError,
+  extractDocumentText,
+  MAX_DOCUMENT_BYTES,
+} from './src/server/documentExtractor';
 import { exportAuditAsCsv, exportAuditAsHtml, exportAuditAsMarkdown } from './src/server/exportReport';
 import { getAiTelemetrySummary, runLanguageRewrite } from './src/server/geminiService';
 import { SsrfBlockedError } from './src/server/ssrf';
@@ -87,6 +93,11 @@ export function createApp(options: { dataDir?: string } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '768kb' }));
+
+  const uploadDoc = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 },
+  });
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({
@@ -325,9 +336,12 @@ export function createApp(options: { dataDir?: string } = {}) {
     const mode = req.query.mode === 'technical' ? 'technical' : 'executive';
 
     if (format === 'html') {
+      const autoPrint = req.query.autoprint === '1' || req.query.autoprint === 'true';
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="comprensia-${audit.id}.html"`);
-      return res.send(exportAuditAsHtml(audit, mode));
+      if (!autoPrint) {
+        res.setHeader('Content-Disposition', `attachment; filename="comprensia-${audit.id}.html"`);
+      }
+      return res.send(exportAuditAsHtml(audit, mode, { autoPrint }));
     }
     if (format === 'csv') {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -451,6 +465,66 @@ export function createApp(options: { dataDir?: string } = {}) {
       ? analyseEmploymentPostingDeterministically(parsed.data.text)
       : undefined;
     return res.json({ ...analysis, employmentSummary });
+  });
+
+  app.post('/api/v1/language/upload', (req: Request, res: Response) => {
+    uploadDoc.single('file')(req, res, async (uploadErr: unknown) => {
+      if (uploadErr) {
+        const msg =
+          uploadErr instanceof multer.MulterError && uploadErr.code === 'LIMIT_FILE_SIZE'
+            ? 'El archivo supera el tamaño máximo permitido de 5 MB.'
+            : 'No se pudo procesar el archivo subido.';
+        return sendError(res, 400, 'UPLOAD_ERROR', String(uploadErr), msg);
+      }
+
+      const file = req.file;
+      if (!file) {
+        return sendError(
+          res,
+          400,
+          'MISSING_FILE',
+          'No file field attached',
+          'Adjunta un archivo .pdf, .txt, .md o .html.'
+        );
+      }
+
+      const includeEmployment =
+        req.body?.includeEmployment === 'true' || req.body?.includeEmployment === true;
+
+      try {
+        const doc = await extractDocumentText({
+          buffer: file.buffer,
+          fileName: file.originalname || 'documento.txt',
+          mimeType: file.mimetype || '',
+        });
+
+        const analysis = doc.text.trim()
+          ? analyseLanguageDeterministically(doc.text, 'auto')
+          : null;
+        const employmentSummary =
+          doc.text.trim() && includeEmployment
+            ? analyseEmploymentPostingDeterministically(doc.text)
+            : undefined;
+
+        return res.json({
+          document: doc,
+          analysis,
+          employmentSummary,
+        });
+      } catch (err) {
+        if (err instanceof DocumentExtractionError) {
+          return sendError(res, 400, err.code, err.message, err.userMessage);
+        }
+        return sendError(
+          res,
+          500,
+          'DOCUMENT_EXTRACTION_FAILED',
+          'Unexpected document extraction failure',
+          'No se pudo extraer el texto de este archivo.',
+          true
+        );
+      }
+    });
   });
 
   const RewriteLangSchema = z.object({

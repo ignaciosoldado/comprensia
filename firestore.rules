@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'ignaciojldgs@gmail.com';
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function projectData(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+
+    function isProjectOwner(projectId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && projectData(projectId).ownerId == request.auth.uid;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isNonEmptyString(data.displayName, 1, 120)
+        && isNonEmptyString(data.email, 3, 180)
+        && (!('photoURL' in data) || isOptionalString(data.photoURL, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'baseUrl', 'sector', 'auditCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'baseUrl', 'sector', 'auditCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.name, 2, 120)
+        && isNonEmptyString(data.baseUrl, 1, 300)
+        && isNonEmptyString(data.sector, 2, 80)
+        && data.auditCount is int && data.auditCount >= 0 && data.auditCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudit(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'targetUrl', 'pageTitle', 'mode',
+          'scopeLabel', 'findingsCount', 'criticalCount', 'transferBytes',
+          'comprensiaStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'targetUrl', 'pageTitle', 'mode',
+          'scopeLabel', 'documentLanguage', 'findingsCount', 'criticalCount',
+          'transferBytes', 'wordsPerSentence', 'comprensiaOverall',
+          'comprensiaStatus', 'limitationsSummary', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isNonEmptyString(data.targetUrl, 1, 2048)
+        && isNonEmptyString(data.pageTitle, 1, 240)
+        && data.mode in ['rendered', 'static', 'multi-page', 'uploaded-html', 'demo-fixture']
+        && isNonEmptyString(data.scopeLabel, 1, 240)
+        && (!('documentLanguage' in data) || isOptionalString(data.documentLanguage, 20))
+        && data.findingsCount is int && data.findingsCount >= 0 && data.findingsCount <= 5000
+        && data.criticalCount is int && data.criticalCount >= 0 && data.criticalCount <= 5000
+        && data.transferBytes is int && data.transferBytes >= 0 && data.transferBytes <= 500000000
+        && (!('wordsPerSentence' in data) || (data.wordsPerSentence is number && data.wordsPerSentence >= 0 && data.wordsPerSentence <= 1000))
+        && (!('comprensiaOverall' in data) || (data.comprensiaOverall is number && data.comprensiaOverall >= 0 && data.comprensiaOverall <= 100))
+        && isNonEmptyString(data.comprensiaStatus, 1, 260)
+        && (!('limitationsSummary' in data) || isOptionalString(data.limitationsSummary, 1200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinding(data, projectId, auditId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'auditId', 'title', 'description',
+          'recommendation', 'severity', 'classification',
+          'responsibleRole', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'auditId', 'title', 'description',
+          'recommendation', 'severity', 'classification', 'universalDimension',
+          'responsibleRole', 'status', 'selector', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.auditId)
+        && data.auditId == auditId
+        && isNonEmptyString(data.title, 1, 240)
+        && isNonEmptyString(data.description, 1, 1200)
+        && isNonEmptyString(data.recommendation, 1, 1200)
+        && data.severity in ['critical', 'serious', 'moderate', 'minor', 'info']
+        && data.classification in [
+          'measured', 'deterministic-automated', 'ai-assisted', 'estimated',
+          'manually-confirmed', 'user-reported', 'pending-human-review',
+          'unsupported-in-environment'
+        ]
+        && (!('universalDimension' in data) || isNonEmptyString(data.universalDimension, 1, 40))
+        && data.responsibleRole in [
+          'developer', 'designer', 'copywriter', 'translator', 'legal',
+          'hr', 'customer-service', 'accessibility', 'management'
+        ]
+        && data.status in ['open', 'accepted', 'fixed', 'dismissed', 'needs-review']
+        && (!('selector' in data) || isOptionalString(data.selector, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserTest(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'task', 'audienceDescription',
+          'participantCount', 'methodology', 'consentRecorded',
+          'anonymised', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'task', 'audienceDescription',
+          'participantCount', 'methodology', 'completionRate',
+          'comprehensionScore', 'notes', 'consentRecorded',
+          'anonymised', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isNonEmptyString(data.task, 3, 240)
+        && isNonEmptyString(data.audienceDescription, 3, 240)
+        && data.participantCount is int && data.participantCount >= 1 && data.participantCount <= 500
+        && isNonEmptyString(data.methodology, 3, 240)
+        && (!('completionRate' in data) || (data.completionRate is number && data.completionRate >= 0 && data.completionRate <= 100))
+        && (!('comprehensionScore' in data) || (data.comprehensionScore is number && data.comprehensionScore >= 0 && data.comprehensionScore <= 100))
+        && (!('notes' in data) || (data.notes is list && data.notes.size() <= 20 && (data.notes.size() == 0 || isOptionalString(data.notes[0], 300))))
+        && data.consentRecorded == true
+        && data.anonymised == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPilotSubmission(data) {
+      return data.keys().hasAll([
+          'submitterUid', 'organisation', 'name', 'workEmail', 'role',
+          'organisationType', 'principalChallenge', 'estimatedSize',
+          'preferredLanguage', 'privacyConsent', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'submitterUid', 'organisation', 'name', 'workEmail', 'role',
+          'website', 'organisationType', 'principalChallenge', 'estimatedSize',
+          'preferredLanguage', 'message', 'privacyConsent', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.submitterUid)
+        && isNonEmptyString(data.organisation, 2, 150)
+        && isNonEmptyString(data.name, 2, 120)
+        && isNonEmptyString(data.workEmail, 5, 180)
+        && isNonEmptyString(data.role, 2, 120)
+        && (!('website' in data) || isOptionalString(data.website, 300))
+        && isNonEmptyString(data.organisationType, 2, 100)
+        && isNonEmptyString(data.principalChallenge, 2, 300)
+        && isNonEmptyString(data.estimatedSize, 1, 60)
+        && isNonEmptyString(data.preferredLanguage, 2, 20)
+        && (!('message' in data) || isOptionalString(data.message, 1500))
+        && data.privacyConsent == true
+        && data.status in ['submitted', 'reviewed', 'accepted', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidProject(incoming())
+        && incoming().auditCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseUrl', 'sector', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['auditCount', 'updatedAt'])
+        );
+      allow delete: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      match /audits/{auditId} {
+        allow get: if isValidId(projectId)
+          && isValidId(auditId)
+          && isProjectOwner(projectId);
+        allow list: if isValidId(projectId)
+          && isVerifiedUser()
+          && resource.data.ownerId == request.auth.uid
+          && isProjectOwner(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(auditId)
+          && isVerifiedUser()
+          && isValidAudit(incoming(), projectId)
+          && isProjectOwner(projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(projectId)
+          && isValidId(auditId)
+          && isProjectOwner(projectId)
+          && isValidAudit(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['findingsCount', 'criticalCount', 'updatedAt']);
+        allow delete: if isValidId(projectId)
+          && isValidId(auditId)
+          && isProjectOwner(projectId);
+
+        match /findings/{findingId} {
+          allow get: if isValidId(projectId)
+            && isValidId(auditId)
+            && isValidId(findingId)
+            && isProjectOwner(projectId);
+          allow list: if isValidId(projectId)
+            && isValidId(auditId)
+            && isVerifiedUser()
+            && resource.data.ownerId == request.auth.uid
+            && isProjectOwner(projectId);
+          allow create: if isValidId(projectId)
+            && isValidId(auditId)
+            && isValidId(findingId)
+            && isVerifiedUser()
+            && isValidFinding(incoming(), projectId, auditId)
+            && isProjectOwner(projectId)
+            && (
+              exists(/databases/$(database)/documents/projects/$(projectId)/audits/$(auditId))
+              || existsAfter(/databases/$(database)/documents/projects/$(projectId)/audits/$(auditId))
+            )
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time;
+          allow update: if isValidId(projectId)
+            && isValidId(auditId)
+            && isValidId(findingId)
+            && isProjectOwner(projectId)
+            && isValidFinding(incoming(), projectId, auditId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().projectId == existing().projectId
+            && incoming().auditId == existing().auditId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'responsibleRole', 'updatedAt']);
+          allow delete: if isValidId(projectId)
+            && isValidId(auditId)
+            && isValidId(findingId)
+            && isProjectOwner(projectId);
+        }
+      }
+
+      match /userTests/{testId} {
+        allow get: if isValidId(projectId)
+          && isValidId(testId)
+          && isProjectOwner(projectId);
+        allow list: if isValidId(projectId)
+          && isVerifiedUser()
+          && resource.data.ownerId == request.auth.uid
+          && isProjectOwner(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(testId)
+          && isVerifiedUser()
+          && isValidUserTest(incoming(), projectId)
+          && isProjectOwner(projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(projectId)
+          && isValidId(testId)
+          && isProjectOwner(projectId);
+      }
+    }
+
+    match /pilotSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && existing().submitterUid == request.auth.uid)
+        );
+      allow list: if isAdmin()
+        || (isVerifiedUser() && resource.data.submitterUid == request.auth.uid);
+      allow create: if isValidId(submissionId)
+        && isValidPilotSubmission(incoming())
+        && incoming().status == 'submitted'
+        && (
+          (request.auth == null && incoming().submitterUid == 'anonymous')
+          || (isVerifiedUser() && incoming().submitterUid == request.auth.uid)
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId)
+        && isAdmin()
+        && existing().status != 'archived'
+        && isValidPilotSubmission(incoming())
+        && incoming().submitterUid == existing().submitterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

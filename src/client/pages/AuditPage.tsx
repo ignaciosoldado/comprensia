@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  CloudUpload,
   Code2,
   Copy,
   Download,
   FileUp,
   Loader2,
+  Printer,
   Search,
   ShieldAlert,
 } from 'lucide-react';
@@ -17,9 +19,14 @@ import type {
   Project,
   ResponsibleRole,
 } from '../../shared/types';
+import type { AppRoute } from '../components/Layout';
+import { useAuth } from '../context/AuthContext';
+import { listCloudProjects, saveAuditToCloudProject } from '../services/cloudStore';
+import { copyToClipboardSafe, normalizeAuditUrlInput, safeParseJson } from '../utils/http';
 
 interface AuditPageProps {
   initialUrl?: string;
+  navigate?: (to: AppRoute, query?: string) => void;
 }
 
 type AuditInputMode = 'rendered' | 'static' | 'multi-page' | 'uploaded-html';
@@ -74,7 +81,8 @@ const SAMPLE_HTML = `<!doctype html>
 </body>
 </html>`;
 
-export function AuditPage({ initialUrl = '' }: AuditPageProps) {
+export function AuditPage({ initialUrl = '', navigate }: AuditPageProps) {
+  const { user, authReady } = useAuth();
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [auditMode, setAuditMode] = useState<AuditInputMode>('rendered');
   const [maxPages, setMaxPages] = useState<number>(3);
@@ -85,6 +93,10 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
   const [uploadHtml, setUploadHtml] = useState(SAMPLE_HTML);
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const [cloudProjects, setCloudProjects] = useState<Project[]>([]);
+  const [cloudProjectTarget, setCloudProjectTarget] = useState<string>('');
+  const [cloudSyncMsg, setCloudSyncMsg] = useState<string | null>(null);
+  const [syncingCloud, setSyncingCloud] = useState(false);
   const [savedAudits, setSavedAudits] = useState<SavedAuditSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -121,14 +133,48 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
   }, []);
 
   useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setCloudProjects([]);
+      return;
+    }
+    listCloudProjects(user.uid)
+      .then((list) => {
+        setCloudProjects(list);
+        if (list.length > 0 && !cloudProjectTarget) {
+          setCloudProjectTarget(list[0].id);
+        }
+      })
+      .catch(() => {
+        // leave local audits unaffected if cloud list fails
+      });
+  }, [authReady, user?.uid, user?.emailVerified]);
+
+  const handleSaveToCloud = async () => {
+    if (!audit || !user || !user.emailVerified || !cloudProjectTarget) return;
+    setSyncingCloud(true);
+    setCloudSyncMsg(null);
+    try {
+      await saveAuditToCloudProject(user.uid, cloudProjectTarget, audit);
+      setCloudSyncMsg('Diagnóstico guardado en tu proyecto privado en la nube.');
+    } catch {
+      setCloudSyncMsg('No se pudo sincronizar con Firestore. Comprueba conexión y permisos.');
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
+  useEffect(() => {
     if (initialUrl) {
       setUrlInput(initialUrl);
     }
   }, [initialUrl]);
 
   const runUrlAudit = async (targetUrl: string, overrideMode?: 'rendered' | 'static' | 'multi-page') => {
-    const cleaned = targetUrl.trim();
+    const cleaned = normalizeAuditUrlInput(targetUrl);
     if (!cleaned) return;
+    if (cleaned !== targetUrl) {
+      setUrlInput(cleaned);
+    }
     const modeToSend = overrideMode ?? (auditMode === 'uploaded-html' ? 'rendered' : auditMode);
 
     setLoading(true);
@@ -146,9 +192,17 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
           projectId: selectedProjectId || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data as ApiError);
+      const data = await safeParseJson<Audit | ApiError>(res);
+      if (!res.ok || !data) {
+        setError(
+          (data as ApiError | null) || {
+            code: `HTTP_${res.status}`,
+            message: `Audit endpoint returned status ${res.status}`,
+            userMessage: 'No se pudo completar la auditoría por una respuesta inesperada del servidor.',
+            retryable: true,
+            requestId: 'client',
+          }
+        );
         setAudit(null);
       } else {
         setAudit(data as Audit);
@@ -183,9 +237,17 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
           projectId: selectedProjectId || undefined,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data as ApiError);
+      const data = await safeParseJson<Audit | ApiError>(res);
+      if (!res.ok || !data) {
+        setError(
+          (data as ApiError | null) || {
+            code: `HTTP_${res.status}`,
+            message: `Upload endpoint returned status ${res.status}`,
+            userMessage: 'No se pudo analizar el documento HTML subido.',
+            retryable: true,
+            requestId: 'client',
+          }
+        );
         setAudit(null);
       } else {
         setAudit(data as Audit);
@@ -209,9 +271,17 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
     setError(null);
     try {
       const res = await fetch('/api/v1/audits/self-check', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data as ApiError);
+      const data = await safeParseJson<Audit | ApiError>(res);
+      if (!res.ok || !data) {
+        setError(
+          (data as ApiError | null) || {
+            code: 'SELF_CHECK_ERROR',
+            message: 'Self-check failed',
+            userMessage: 'La autoinspección local no pudo completarse en este momento.',
+            retryable: true,
+            requestId: 'client',
+          }
+        );
       } else {
         setAudit(data as Audit);
         refreshSavedLists();
@@ -235,9 +305,28 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
     setError(null);
     try {
       const res = await fetch(`/api/v1/audits/${encodeURIComponent(auditId)}`);
-      if (res.ok) {
-        setAudit((await res.json()) as Audit);
+      const data = await safeParseJson<Audit | ApiError>(res);
+      if (res.ok && data) {
+        setAudit(data as Audit);
+      } else {
+        setError(
+          (data as ApiError | null) || {
+            code: 'NOT_FOUND',
+            message: 'Saved audit could not be loaded',
+            userMessage: 'No se pudo cargar ese diagnóstico guardado.',
+            retryable: false,
+            requestId: 'client',
+          }
+        );
       }
+    } catch {
+      setError({
+        code: 'NETWORK_ERROR',
+        message: 'Failed to load saved audit',
+        userMessage: 'Error de conexión al abrir el diagnóstico guardado.',
+        retryable: true,
+        requestId: 'client',
+      });
     } finally {
       setLoading(false);
     }
@@ -640,8 +729,74 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
                     {fmt}
                   </a>
                 ))}
+
+                {navigate ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/report', `?id=${encodeURIComponent(audit.id)}&mode=${reportMode}`)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2D4A] text-white text-xs font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
+                  >
+                    <Printer size={14} aria-hidden="true" />
+                    Informe ejecutivo PDF
+                  </button>
+                ) : (
+                  <a
+                    href={`/api/v1/audits/${audit.id}/export?format=html&mode=${reportMode}&autoprint=1`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2D4A] text-white text-xs font-semibold hover:opacity-95 whitespace-nowrap"
+                  >
+                    <Printer size={14} aria-hidden="true" />
+                    Informe ejecutivo PDF
+                  </a>
+                )}
               </div>
             </div>
+
+            {user && user.emailVerified && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">Cuenta privada conectada:</span>
+                  {cloudProjects.length > 0 ? (
+                    <>
+                      <label htmlFor="cloud-project-sync" className="sr-only">
+                        Proyecto en la nube
+                      </label>
+                      <select
+                        id="cloud-project-sync"
+                        value={cloudProjectTarget}
+                        onChange={(e) => setCloudProjectTarget(e.target.value)}
+                        className="min-h-8 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface-elevated)]"
+                      >
+                        {cloudProjects.map((cp) => (
+                          <option key={cp.id} value={cp.id}>
+                            {cp.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={syncingCloud}
+                        onClick={handleSaveToCloud}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[var(--interactive)] text-white font-semibold hover:bg-[var(--interactive-hover)] disabled:opacity-50 cursor-pointer"
+                      >
+                        <CloudUpload size={14} aria-hidden="true" />
+                        {syncingCloud ? 'Guardando...' : 'Guardar en nube'}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate?.('/projects')}
+                      className="underline text-[var(--interactive)] font-semibold cursor-pointer"
+                    >
+                      Crea un proyecto en la nube en /projects para guardar este diagnóstico
+                    </button>
+                  )}
+                </div>
+                {cloudSyncMsg && <span className="font-medium text-[var(--text-secondary)]">{cloudSyncMsg}</span>}
+              </div>
+            )}
 
             {/* Measured Telemetry Row */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 tabular-nums">
@@ -871,11 +1026,13 @@ export function AuditPage({ initialUrl = '' }: AuditPageProps) {
                           <button
                             type="button"
                             onClick={async () => {
-                              await navigator.clipboard.writeText(
+                              const ok = await copyToClipboardSafe(
                                 `${cf.selector} { color: ${cf.suggestedFg}; /* >= ${cf.requiredRatio}:1 sobre ${cf.bgHex} */ }`
                               );
-                              setCopiedCssIdx(idx);
-                              setTimeout(() => setCopiedCssIdx(null), 1500);
+                              if (ok) {
+                                setCopiedCssIdx(idx);
+                                setTimeout(() => setCopiedCssIdx(null), 1500);
+                              }
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--border)] hover:border-[var(--interactive)] cursor-pointer"
                           >

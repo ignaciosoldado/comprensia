@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace user profile isolated by owner UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "photoURL": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "Private accessibility and plain-language audit project owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "baseUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "sector": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "auditCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "baseUrl", "sector", "auditCount", "createdAt", "updatedAt"]
+    },
+    "CloudAudit": {
+      "title": "CloudAudit",
+      "description": "Compact cloud-synced audit summary attached to a user-owned CloudProject.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUrl": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "pageTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mode": {
+          "type": "string",
+          "enum": ["rendered", "static", "multi-page", "uploaded-html", "demo-fixture"]
+        },
+        "scopeLabel": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "documentLanguage": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "findingsCount": { "type": "integer" },
+        "criticalCount": { "type": "integer" },
+        "transferBytes": { "type": "integer" },
+        "wordsPerSentence": { "type": "number" },
+        "comprensiaOverall": { "type": "number" },
+        "comprensiaStatus": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "limitationsSummary": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "targetUrl",
+        "pageTitle",
+        "mode",
+        "scopeLabel",
+        "findingsCount",
+        "criticalCount",
+        "transferBytes",
+        "comprensiaStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudFinding": {
+      "title": "CloudFinding",
+      "description": "Individual technical or linguistic finding under a CloudAudit supporting persistent status & role triage.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "auditId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "recommendation": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "severity": { "type": "string", "enum": ["critical", "serious", "moderate", "minor", "info"] },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "measured",
+            "deterministic-automated",
+            "ai-assisted",
+            "estimated",
+            "manually-confirmed",
+            "user-reported",
+            "pending-human-review",
+            "unsupported-in-environment"
+          ]
+        },
+        "universalDimension": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "responsibleRole": {
+          "type": "string",
+          "enum": [
+            "developer",
+            "designer",
+            "copywriter",
+            "translator",
+            "legal",
+            "hr",
+            "customer-service",
+            "accessibility",
+            "management"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "accepted", "fixed", "dismissed", "needs-review"]
+        },
+        "selector": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "auditId",
+        "title",
+        "description",
+        "recommendation",
+        "severity",
+        "classification",
+        "responsibleRole",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudUserTest": {
+      "title": "CloudUserTest",
+      "description": "Anonymised human comprehension validation record linked to a private project.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "task": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "audienceDescription": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "participantCount": { "type": "integer" },
+        "methodology": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "completionRate": { "type": "number" },
+        "comprehensionScore": { "type": "number" },
+        "notes": { "type": "array" },
+        "consentRecorded": { "type": "boolean" },
+        "anonymised": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "task",
+        "audienceDescription",
+        "participantCount",
+        "methodology",
+        "consentRecorded",
+        "anonymised",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PilotSubmission": {
+      "title": "PilotSubmission",
+      "description": "Publicly submittable pilot evaluation lead protected from non-admin scraping.",
+      "type": "object",
+      "properties": {
+        "submitterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisation": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "workEmail": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "website": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "organisationType": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "principalChallenge": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "estimatedSize": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "preferredLanguage": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "message": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "privacyConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["submitted", "reviewed", "accepted", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "submitterUid",
+        "organisation",
+        "name",
+        "workEmail",
+        "role",
+        "organisationType",
+        "principalChallenge",
+        "estimatedSize",
+        "preferredLanguage",
+        "privacyConsent",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user workspace metadata isolated strictly to the owner UID."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProject" },
+      "description": "Private cloud project workspaces belonging to an authenticated owner."
+    },
+    "/projects/{projectId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/CloudAudit" },
+      "description": "Saved audits synced into a private project."
+    },
+    "/projects/{projectId}/audits/{auditId}/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/CloudFinding" },
+      "description": "Findings linked to a cloud audit with persistent triage status and role assignment."
+    },
+    "/projects/{projectId}/userTests/{testId}": {
+      "schema": { "$ref": "#/entities/CloudUserTest" },
+      "description": "Anonymised human user test records linked to a private project."
+    },
+    "/pilotSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/PilotSubmission" },
+      "description": "Pilot requests created publicly or by signed-in users; readable and manageable only by verified admin or authenticated submitter."
+    }
+  }
+}
